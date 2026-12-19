@@ -1,0 +1,339 @@
+﻿experiment,mode,dim,query_id,query,rank,score,doc,is_target
+exp2,manual_truncation_256,256,1,Gezegenimizin biçimi nasıldır?,1,0.7683,Dünya geoit şeklindedir.,True
+exp2,manual_truncation_256,256,1,Gezegenimizin biçimi nasıldır?,2,0.6249,Bilgisayar Mühendisliği 4. sınıf öğrencisiyim.,False
+exp2,manual_truncation_256,256,1,Gezegenimizin biçimi nasıldır?,3,0.6108,Benim adım muhammed.,False
+exp2,manual_truncation_256,256,1,Gezegenimizin biçimi nasıldır?,4,0.5974,"Mimar Sinan, Kayseri'nin Ağırnas kasabasında doğmuştur.",False
+exp2,manual_truncation_256,256,1,Gezegenimizin biçimi nasıldır?,5,0.5948,Veritabanına bağlanamıyorum.,False
+exp2,manual_truncation_256,256,1,Gezegenimizin biçimi nasıldır?,6,0.5902,"Menemen, yumurta, domates ve biberden oluşur.",False
+exp2,manual_truncation_256,256,1,Gezegenimizin biçimi nasıldır?,7,0.5869,Yapay zeka çalışmalarında en çok Python dili kullanılır.,False
+exp2,manual_truncation_256,256,1,Gezegenimizin biçimi nasıldır?,8,0.58,İş sağlığı dersinin vizesinden 85 aldım.,False
+exp2,manual_truncation_256,256,1,Gezegenimizin biçimi nasıldır?,9,0.5631,Duplantis olimpiyatlarda sırıkla atlama dünya rekoru sahibidir.,False
+exp2,manual_truncation_256,256,1,Gezegenimizin biçimi nasıldır?,10,0.5548,Piton sanılanın aksine zehirsiz bir yılandır ama avlarını boğarak öldürürler.,False
+exp2,manual_truncation_256,256,1,Gezegenimizin biçimi nasıldır?,11,0.5229,"Mimar Sinan, Osmanlı'da hassa başmimarı olarak 50 yıl görev yaptı.",False
+exp2,manual_truncation_256,256,1,Gezegenimizin biçimi nasıldır?,12,0.5209,DB connection fails.,False
+exp2,manual_truncation_256,256,1,Gezegenimizin biçimi nasıldır?,13,0.516,"Mimar Sinan, Süleymaniye Camii'nin inşasını 1557 yılında tamamladı.",False
+exp2,manual_truncation_256,256,2,Süleymaniye Camii'nin yapımı hangi tarihte sona erdi?,1,0.8558,"Mimar Sinan, Süleymaniye Camii'nin inşasını 1557 yılında tamamladı.",True
+exp2,manual_truncation_256,256,2,Süleymaniye Camii'nin yapımı hangi tarihte sona erdi?,2,0.6808,"Mimar Sinan, Osmanlı'da hassa başmimarı olarak 50 yıl görev yaptı.",False
+exp2,manual_truncation_256,256,2,Süleymaniye Camii'nin yapımı hangi tarihte sona erdi?,3,0.6282,Benim adım muhammed.,False
+exp2,manual_truncation_256,256,2,Süleymaniye Camii'nin yapımı hangi tarihte sona erdi?,4,0.6247,"Mimar Sinan, Kayseri'nin Ağırnas kasabasında doğmuştur.",False
+exp2,manual_truncation_256,256,2,Süleymaniye Camii'nin yapımı hangi tarihte sona erdi?,5,0.5852,Bilgisayar Mühendisliği 4. sınıf öğrencisiyim.,False
+exp2,manual_truncation_256,256,2,Süleymaniye Camii'nin yapımı hangi tarihte sona erdi?,6,0.581,"Menemen, yumurta, domates ve biberden oluşur.",False
+exp2,manual_truncation_256,256,2,Süleymaniye Camii'nin yapımı hangi tarihte sona erdi?,7,0.5789,Veritabanına bağlanamıyorum.,False
+exp2,manual_truncation_256,256,2,Süleymaniye Camii'nin yapımı hangi tarihte sona erdi?,8,0.566,İş sağlığı dersinin vizesinden 85 aldım.,False
+exp2,manual_truncation_256,256,2,Süleymaniye Camii'nin yapımı hangi tarihte sona erdi?,9,0.5643,Dünya geoit şeklindedir.,False
+exp2,manual_truncation_256,256,2,Süleymaniye Camii'nin yapımı hangi tarihte sona erdi?,10,0.5431,Duplantis olimpiyatlarda sırıkla atlama dünya rekoru sahibidir.,False
+exp2,manual_truncation_256,256,2,Süleymaniye Camii'nin yapımı hangi tarihte sona erdi?,11,0.5305,Yapay zeka çalışmalarında en çok Python dili kullanılır.,False
+exp2,manual_truncation_256,256,2,Süleymaniye Camii'nin yapımı hangi tarihte sona erdi?,12,0.5295,Piton sanılanın aksine zehirsiz bir yılandır ama avlarını boğarak öldürürler.,False
+exp2,manual_truncation_256,256,2,Süleymaniye Camii'nin yapımı hangi tarihte sona erdi?,13,0.5246,DB connection fails.,False
+exp2,manual_truncation_256,256,3,Sarayın en üst düzey mimarlık görevini yarım asır boyunca kim yürüttü?,1,0.7243,"Mimar Sinan, Osmanlı'da hassa başmimarı olarak 50 yıl görev yaptı.",True
+exp2,manual_truncation_256,256,3,Sarayın en üst düzey mimarlık görevini yarım asır boyunca kim yürüttü?,2,0.6743,"Mimar Sinan, Süleymaniye Camii'nin inşasını 1557 yılında tamamladı.",False
+exp2,manual_truncation_256,256,3,Sarayın en üst düzey mimarlık görevini yarım asır boyunca kim yürüttü?,3,0.6609,"Mimar Sinan, Kayseri'nin Ağırnas kasabasında doğmuştur.",False
+exp2,manual_truncation_256,256,3,Sarayın en üst düzey mimarlık görevini yarım asır boyunca kim yürüttü?,4,0.6501,Bilgisayar Mühendisliği 4. sınıf öğrencisiyim.,False
+exp2,manual_truncation_256,256,3,Sarayın en üst düzey mimarlık görevini yarım asır boyunca kim yürüttü?,5,0.645,Benim adım muhammed.,False
+exp2,manual_truncation_256,256,3,Sarayın en üst düzey mimarlık görevini yarım asır boyunca kim yürüttü?,6,0.6324,İş sağlığı dersinin vizesinden 85 aldım.,False
+exp2,manual_truncation_256,256,3,Sarayın en üst düzey mimarlık görevini yarım asır boyunca kim yürüttü?,7,0.6263,Veritabanına bağlanamıyorum.,False
+exp2,manual_truncation_256,256,3,Sarayın en üst düzey mimarlık görevini yarım asır boyunca kim yürüttü?,8,0.6033,Duplantis olimpiyatlarda sırıkla atlama dünya rekoru sahibidir.,False
+exp2,manual_truncation_256,256,3,Sarayın en üst düzey mimarlık görevini yarım asır boyunca kim yürüttü?,9,0.6025,Yapay zeka çalışmalarında en çok Python dili kullanılır.,False
+exp2,manual_truncation_256,256,3,Sarayın en üst düzey mimarlık görevini yarım asır boyunca kim yürüttü?,10,0.5898,Dünya geoit şeklindedir.,False
+exp2,manual_truncation_256,256,3,Sarayın en üst düzey mimarlık görevini yarım asır boyunca kim yürüttü?,11,0.5704,Piton sanılanın aksine zehirsiz bir yılandır ama avlarını boğarak öldürürler.,False
+exp2,manual_truncation_256,256,3,Sarayın en üst düzey mimarlık görevini yarım asır boyunca kim yürüttü?,12,0.5587,DB connection fails.,False
+exp2,manual_truncation_256,256,3,Sarayın en üst düzey mimarlık görevini yarım asır boyunca kim yürüttü?,13,0.5569,"Menemen, yumurta, domates ve biberden oluşur.",False
+exp2,manual_truncation_256,256,4,Mimar Sinan'ın memleketi neresidir?,1,0.8561,"Mimar Sinan, Kayseri'nin Ağırnas kasabasında doğmuştur.",True
+exp2,manual_truncation_256,256,4,Mimar Sinan'ın memleketi neresidir?,2,0.7885,"Mimar Sinan, Osmanlı'da hassa başmimarı olarak 50 yıl görev yaptı.",False
+exp2,manual_truncation_256,256,4,Mimar Sinan'ın memleketi neresidir?,3,0.728,"Mimar Sinan, Süleymaniye Camii'nin inşasını 1557 yılında tamamladı.",False
+exp2,manual_truncation_256,256,4,Mimar Sinan'ın memleketi neresidir?,4,0.6915,Benim adım muhammed.,False
+exp2,manual_truncation_256,256,4,Mimar Sinan'ın memleketi neresidir?,5,0.6495,Bilgisayar Mühendisliği 4. sınıf öğrencisiyim.,False
+exp2,manual_truncation_256,256,4,Mimar Sinan'ın memleketi neresidir?,6,0.6326,Veritabanına bağlanamıyorum.,False
+exp2,manual_truncation_256,256,4,Mimar Sinan'ın memleketi neresidir?,7,0.6237,"Menemen, yumurta, domates ve biberden oluşur.",False
+exp2,manual_truncation_256,256,4,Mimar Sinan'ın memleketi neresidir?,8,0.6026,Dünya geoit şeklindedir.,False
+exp2,manual_truncation_256,256,4,Mimar Sinan'ın memleketi neresidir?,9,0.5885,Piton sanılanın aksine zehirsiz bir yılandır ama avlarını boğarak öldürürler.,False
+exp2,manual_truncation_256,256,4,Mimar Sinan'ın memleketi neresidir?,10,0.5771,İş sağlığı dersinin vizesinden 85 aldım.,False
+exp2,manual_truncation_256,256,4,Mimar Sinan'ın memleketi neresidir?,11,0.5683,DB connection fails.,False
+exp2,manual_truncation_256,256,4,Mimar Sinan'ın memleketi neresidir?,12,0.565,Yapay zeka çalışmalarında en çok Python dili kullanılır.,False
+exp2,manual_truncation_256,256,4,Mimar Sinan'ın memleketi neresidir?,13,0.5439,Duplantis olimpiyatlarda sırıkla atlama dünya rekoru sahibidir.,False
+exp2,manual_truncation_256,256,5,Ara sınav notum kaçtı?,1,0.7104,İş sağlığı dersinin vizesinden 85 aldım.,True
+exp2,manual_truncation_256,256,5,Ara sınav notum kaçtı?,2,0.7061,Veritabanına bağlanamıyorum.,False
+exp2,manual_truncation_256,256,5,Ara sınav notum kaçtı?,3,0.7055,Bilgisayar Mühendisliği 4. sınıf öğrencisiyim.,False
+exp2,manual_truncation_256,256,5,Ara sınav notum kaçtı?,4,0.6808,Benim adım muhammed.,False
+exp2,manual_truncation_256,256,5,Ara sınav notum kaçtı?,5,0.6427,DB connection fails.,False
+exp2,manual_truncation_256,256,5,Ara sınav notum kaçtı?,6,0.6026,"Mimar Sinan, Kayseri'nin Ağırnas kasabasında doğmuştur.",False
+exp2,manual_truncation_256,256,5,Ara sınav notum kaçtı?,7,0.6023,Duplantis olimpiyatlarda sırıkla atlama dünya rekoru sahibidir.,False
+exp2,manual_truncation_256,256,5,Ara sınav notum kaçtı?,8,0.6002,Dünya geoit şeklindedir.,False
+exp2,manual_truncation_256,256,5,Ara sınav notum kaçtı?,9,0.5982,Yapay zeka çalışmalarında en çok Python dili kullanılır.,False
+exp2,manual_truncation_256,256,5,Ara sınav notum kaçtı?,10,0.5914,Piton sanılanın aksine zehirsiz bir yılandır ama avlarını boğarak öldürürler.,False
+exp2,manual_truncation_256,256,5,Ara sınav notum kaçtı?,11,0.5751,"Mimar Sinan, Osmanlı'da hassa başmimarı olarak 50 yıl görev yaptı.",False
+exp2,manual_truncation_256,256,5,Ara sınav notum kaçtı?,12,0.5699,"Menemen, yumurta, domates ve biberden oluşur.",False
+exp2,manual_truncation_256,256,5,Ara sınav notum kaçtı?,13,0.5474,"Mimar Sinan, Süleymaniye Camii'nin inşasını 1557 yılında tamamladı.",False
+exp2,manual_truncation_256,256,6,İsmin ne?,1,0.7927,Benim adım muhammed.,True
+exp2,manual_truncation_256,256,6,İsmin ne?,2,0.7175,Bilgisayar Mühendisliği 4. sınıf öğrencisiyim.,False
+exp2,manual_truncation_256,256,6,İsmin ne?,3,0.7046,Veritabanına bağlanamıyorum.,False
+exp2,manual_truncation_256,256,6,İsmin ne?,4,0.6937,Dünya geoit şeklindedir.,False
+exp2,manual_truncation_256,256,6,İsmin ne?,5,0.6833,"Mimar Sinan, Kayseri'nin Ağırnas kasabasında doğmuştur.",False
+exp2,manual_truncation_256,256,6,İsmin ne?,6,0.6604,İş sağlığı dersinin vizesinden 85 aldım.,False
+exp2,manual_truncation_256,256,6,İsmin ne?,7,0.6526,"Mimar Sinan, Osmanlı'da hassa başmimarı olarak 50 yıl görev yaptı.",False
+exp2,manual_truncation_256,256,6,İsmin ne?,8,0.6477,"Menemen, yumurta, domates ve biberden oluşur.",False
+exp2,manual_truncation_256,256,6,İsmin ne?,9,0.6382,Yapay zeka çalışmalarında en çok Python dili kullanılır.,False
+exp2,manual_truncation_256,256,6,İsmin ne?,10,0.6258,Piton sanılanın aksine zehirsiz bir yılandır ama avlarını boğarak öldürürler.,False
+exp2,manual_truncation_256,256,6,İsmin ne?,11,0.6098,DB connection fails.,False
+exp2,manual_truncation_256,256,6,İsmin ne?,12,0.6009,"Mimar Sinan, Süleymaniye Camii'nin inşasını 1557 yılında tamamladı.",False
+exp2,manual_truncation_256,256,6,İsmin ne?,13,0.5923,Duplantis olimpiyatlarda sırıkla atlama dünya rekoru sahibidir.,False
+exp2,manual_truncation_256,256,7,Üniversitede hangi bölümü okuyorsun?,1,0.7489,Bilgisayar Mühendisliği 4. sınıf öğrencisiyim.,True
+exp2,manual_truncation_256,256,7,Üniversitede hangi bölümü okuyorsun?,2,0.7392,İş sağlığı dersinin vizesinden 85 aldım.,False
+exp2,manual_truncation_256,256,7,Üniversitede hangi bölümü okuyorsun?,3,0.6936,Veritabanına bağlanamıyorum.,False
+exp2,manual_truncation_256,256,7,Üniversitede hangi bölümü okuyorsun?,4,0.6578,Benim adım muhammed.,False
+exp2,manual_truncation_256,256,7,Üniversitede hangi bölümü okuyorsun?,5,0.6421,Yapay zeka çalışmalarında en çok Python dili kullanılır.,False
+exp2,manual_truncation_256,256,7,Üniversitede hangi bölümü okuyorsun?,6,0.6226,"Menemen, yumurta, domates ve biberden oluşur.",False
+exp2,manual_truncation_256,256,7,Üniversitede hangi bölümü okuyorsun?,7,0.6064,Dünya geoit şeklindedir.,False
+exp2,manual_truncation_256,256,7,Üniversitede hangi bölümü okuyorsun?,8,0.6041,"Mimar Sinan, Kayseri'nin Ağırnas kasabasında doğmuştur.",False
+exp2,manual_truncation_256,256,7,Üniversitede hangi bölümü okuyorsun?,9,0.5867,DB connection fails.,False
+exp2,manual_truncation_256,256,7,Üniversitede hangi bölümü okuyorsun?,10,0.5827,"Mimar Sinan, Osmanlı'da hassa başmimarı olarak 50 yıl görev yaptı.",False
+exp2,manual_truncation_256,256,7,Üniversitede hangi bölümü okuyorsun?,11,0.5723,Piton sanılanın aksine zehirsiz bir yılandır ama avlarını boğarak öldürürler.,False
+exp2,manual_truncation_256,256,7,Üniversitede hangi bölümü okuyorsun?,12,0.5571,Duplantis olimpiyatlarda sırıkla atlama dünya rekoru sahibidir.,False
+exp2,manual_truncation_256,256,7,Üniversitede hangi bölümü okuyorsun?,13,0.5314,"Mimar Sinan, Süleymaniye Camii'nin inşasını 1557 yılında tamamladı.",False
+exp2,manual_truncation_256,256,8,Database connection error,1,0.9278,DB connection fails.,True
+exp2,manual_truncation_256,256,8,Database connection error,2,0.8497,Veritabanına bağlanamıyorum.,True
+exp2,manual_truncation_256,256,8,Database connection error,3,0.6457,İş sağlığı dersinin vizesinden 85 aldım.,False
+exp2,manual_truncation_256,256,8,Database connection error,4,0.6308,Bilgisayar Mühendisliği 4. sınıf öğrencisiyim.,False
+exp2,manual_truncation_256,256,8,Database connection error,5,0.6072,Benim adım muhammed.,False
+exp2,manual_truncation_256,256,8,Database connection error,6,0.5418,Yapay zeka çalışmalarında en çok Python dili kullanılır.,False
+exp2,manual_truncation_256,256,8,Database connection error,7,0.5393,Duplantis olimpiyatlarda sırıkla atlama dünya rekoru sahibidir.,False
+exp2,manual_truncation_256,256,8,Database connection error,8,0.5344,Dünya geoit şeklindedir.,False
+exp2,manual_truncation_256,256,8,Database connection error,9,0.5184,"Menemen, yumurta, domates ve biberden oluşur.",False
+exp2,manual_truncation_256,256,8,Database connection error,10,0.5034,Piton sanılanın aksine zehirsiz bir yılandır ama avlarını boğarak öldürürler.,False
+exp2,manual_truncation_256,256,8,Database connection error,11,0.494,"Mimar Sinan, Osmanlı'da hassa başmimarı olarak 50 yıl görev yaptı.",False
+exp2,manual_truncation_256,256,8,Database connection error,12,0.4928,"Mimar Sinan, Kayseri'nin Ağırnas kasabasında doğmuştur.",False
+exp2,manual_truncation_256,256,8,Database connection error,13,0.4727,"Mimar Sinan, Süleymaniye Camii'nin inşasını 1557 yılında tamamladı.",False
+exp2,manual_truncation_256,256,9,Sunucudaki veriye erişim hatası alıyorum,1,0.8183,Veritabanına bağlanamıyorum.,True
+exp2,manual_truncation_256,256,9,Sunucudaki veriye erişim hatası alıyorum,2,0.7042,İş sağlığı dersinin vizesinden 85 aldım.,False
+exp2,manual_truncation_256,256,9,Sunucudaki veriye erişim hatası alıyorum,3,0.7027,Bilgisayar Mühendisliği 4. sınıf öğrencisiyim.,False
+exp2,manual_truncation_256,256,9,Sunucudaki veriye erişim hatası alıyorum,4,0.6899,DB connection fails.,True
+exp2,manual_truncation_256,256,9,Sunucudaki veriye erişim hatası alıyorum,5,0.6699,Benim adım muhammed.,False
+exp2,manual_truncation_256,256,9,Sunucudaki veriye erişim hatası alıyorum,6,0.6382,Duplantis olimpiyatlarda sırıkla atlama dünya rekoru sahibidir.,False
+exp2,manual_truncation_256,256,9,Sunucudaki veriye erişim hatası alıyorum,7,0.6257,Piton sanılanın aksine zehirsiz bir yılandır ama avlarını boğarak öldürürler.,False
+exp2,manual_truncation_256,256,9,Sunucudaki veriye erişim hatası alıyorum,8,0.6204,Yapay zeka çalışmalarında en çok Python dili kullanılır.,False
+exp2,manual_truncation_256,256,9,Sunucudaki veriye erişim hatası alıyorum,9,0.5981,"Menemen, yumurta, domates ve biberden oluşur.",False
+exp2,manual_truncation_256,256,9,Sunucudaki veriye erişim hatası alıyorum,10,0.5867,Dünya geoit şeklindedir.,False
+exp2,manual_truncation_256,256,9,Sunucudaki veriye erişim hatası alıyorum,11,0.5718,"Mimar Sinan, Osmanlı'da hassa başmimarı olarak 50 yıl görev yaptı.",False
+exp2,manual_truncation_256,256,9,Sunucudaki veriye erişim hatası alıyorum,12,0.5666,"Mimar Sinan, Süleymaniye Camii'nin inşasını 1557 yılında tamamladı.",False
+exp2,manual_truncation_256,256,9,Sunucudaki veriye erişim hatası alıyorum,13,0.5603,"Mimar Sinan, Kayseri'nin Ağırnas kasabasında doğmuştur.",False
+exp2,manual_truncation_256,256,10,Kahvaltılık sıcak yemeğin malzemeleri nelerdir?,1,0.6904,"Menemen, yumurta, domates ve biberden oluşur.",True
+exp2,manual_truncation_256,256,10,Kahvaltılık sıcak yemeğin malzemeleri nelerdir?,2,0.6195,Veritabanına bağlanamıyorum.,False
+exp2,manual_truncation_256,256,10,Kahvaltılık sıcak yemeğin malzemeleri nelerdir?,3,0.6072,İş sağlığı dersinin vizesinden 85 aldım.,False
+exp2,manual_truncation_256,256,10,Kahvaltılık sıcak yemeğin malzemeleri nelerdir?,4,0.5767,Bilgisayar Mühendisliği 4. sınıf öğrencisiyim.,False
+exp2,manual_truncation_256,256,10,Kahvaltılık sıcak yemeğin malzemeleri nelerdir?,5,0.5746,Dünya geoit şeklindedir.,False
+exp2,manual_truncation_256,256,10,Kahvaltılık sıcak yemeğin malzemeleri nelerdir?,6,0.5628,Benim adım muhammed.,False
+exp2,manual_truncation_256,256,10,Kahvaltılık sıcak yemeğin malzemeleri nelerdir?,7,0.5407,"Mimar Sinan, Kayseri'nin Ağırnas kasabasında doğmuştur.",False
+exp2,manual_truncation_256,256,10,Kahvaltılık sıcak yemeğin malzemeleri nelerdir?,8,0.5403,DB connection fails.,False
+exp2,manual_truncation_256,256,10,Kahvaltılık sıcak yemeğin malzemeleri nelerdir?,9,0.529,Yapay zeka çalışmalarında en çok Python dili kullanılır.,False
+exp2,manual_truncation_256,256,10,Kahvaltılık sıcak yemeğin malzemeleri nelerdir?,10,0.517,Duplantis olimpiyatlarda sırıkla atlama dünya rekoru sahibidir.,False
+exp2,manual_truncation_256,256,10,Kahvaltılık sıcak yemeğin malzemeleri nelerdir?,11,0.506,"Mimar Sinan, Osmanlı'da hassa başmimarı olarak 50 yıl görev yaptı.",False
+exp2,manual_truncation_256,256,10,Kahvaltılık sıcak yemeğin malzemeleri nelerdir?,12,0.5018,Piton sanılanın aksine zehirsiz bir yılandır ama avlarını boğarak öldürürler.,False
+exp2,manual_truncation_256,256,10,Kahvaltılık sıcak yemeğin malzemeleri nelerdir?,13,0.4754,"Mimar Sinan, Süleymaniye Camii'nin inşasını 1557 yılında tamamladı.",False
+exp2,manual_truncation_256,256,11,Atletizmde rekor kıran sporcu kim?,1,0.7868,Duplantis olimpiyatlarda sırıkla atlama dünya rekoru sahibidir.,True
+exp2,manual_truncation_256,256,11,Atletizmde rekor kıran sporcu kim?,2,0.6743,Veritabanına bağlanamıyorum.,False
+exp2,manual_truncation_256,256,11,Atletizmde rekor kıran sporcu kim?,3,0.6689,Bilgisayar Mühendisliği 4. sınıf öğrencisiyim.,False
+exp2,manual_truncation_256,256,11,Atletizmde rekor kıran sporcu kim?,4,0.655,Benim adım muhammed.,False
+exp2,manual_truncation_256,256,11,Atletizmde rekor kıran sporcu kim?,5,0.6456,İş sağlığı dersinin vizesinden 85 aldım.,False
+exp2,manual_truncation_256,256,11,Atletizmde rekor kıran sporcu kim?,6,0.5992,DB connection fails.,False
+exp2,manual_truncation_256,256,11,Atletizmde rekor kıran sporcu kim?,7,0.5974,Yapay zeka çalışmalarında en çok Python dili kullanılır.,False
+exp2,manual_truncation_256,256,11,Atletizmde rekor kıran sporcu kim?,8,0.5757,Dünya geoit şeklindedir.,False
+exp2,manual_truncation_256,256,11,Atletizmde rekor kıran sporcu kim?,9,0.5729,Piton sanılanın aksine zehirsiz bir yılandır ama avlarını boğarak öldürürler.,False
+exp2,manual_truncation_256,256,11,Atletizmde rekor kıran sporcu kim?,10,0.5688,"Mimar Sinan, Osmanlı'da hassa başmimarı olarak 50 yıl görev yaptı.",False
+exp2,manual_truncation_256,256,11,Atletizmde rekor kıran sporcu kim?,11,0.5684,"Mimar Sinan, Kayseri'nin Ağırnas kasabasında doğmuştur.",False
+exp2,manual_truncation_256,256,11,Atletizmde rekor kıran sporcu kim?,12,0.5524,"Menemen, yumurta, domates ve biberden oluşur.",False
+exp2,manual_truncation_256,256,11,Atletizmde rekor kıran sporcu kim?,13,0.5244,"Mimar Sinan, Süleymaniye Camii'nin inşasını 1557 yılında tamamladı.",False
+exp2,manual_truncation_256,256,12,Makine öğrenmesi için en popüler yazılım dili hangisi?,1,0.8036,Yapay zeka çalışmalarında en çok Python dili kullanılır.,True
+exp2,manual_truncation_256,256,12,Makine öğrenmesi için en popüler yazılım dili hangisi?,2,0.6966,Bilgisayar Mühendisliği 4. sınıf öğrencisiyim.,False
+exp2,manual_truncation_256,256,12,Makine öğrenmesi için en popüler yazılım dili hangisi?,3,0.6719,İş sağlığı dersinin vizesinden 85 aldım.,False
+exp2,manual_truncation_256,256,12,Makine öğrenmesi için en popüler yazılım dili hangisi?,4,0.6662,Veritabanına bağlanamıyorum.,False
+exp2,manual_truncation_256,256,12,Makine öğrenmesi için en popüler yazılım dili hangisi?,5,0.6515,Benim adım muhammed.,False
+exp2,manual_truncation_256,256,12,Makine öğrenmesi için en popüler yazılım dili hangisi?,6,0.641,Dünya geoit şeklindedir.,False
+exp2,manual_truncation_256,256,12,Makine öğrenmesi için en popüler yazılım dili hangisi?,7,0.5796,Duplantis olimpiyatlarda sırıkla atlama dünya rekoru sahibidir.,False
+exp2,manual_truncation_256,256,12,Makine öğrenmesi için en popüler yazılım dili hangisi?,8,0.5703,Piton sanılanın aksine zehirsiz bir yılandır ama avlarını boğarak öldürürler.,False
+exp2,manual_truncation_256,256,12,Makine öğrenmesi için en popüler yazılım dili hangisi?,9,0.5689,"Menemen, yumurta, domates ve biberden oluşur.",False
+exp2,manual_truncation_256,256,12,Makine öğrenmesi için en popüler yazılım dili hangisi?,10,0.5676,"Mimar Sinan, Kayseri'nin Ağırnas kasabasında doğmuştur.",False
+exp2,manual_truncation_256,256,12,Makine öğrenmesi için en popüler yazılım dili hangisi?,11,0.5587,DB connection fails.,False
+exp2,manual_truncation_256,256,12,Makine öğrenmesi için en popüler yazılım dili hangisi?,12,0.544,"Mimar Sinan, Osmanlı'da hassa başmimarı olarak 50 yıl görev yaptı.",False
+exp2,manual_truncation_256,256,12,Makine öğrenmesi için en popüler yazılım dili hangisi?,13,0.5256,"Mimar Sinan, Süleymaniye Camii'nin inşasını 1557 yılında tamamladı.",False
+exp2,manual_truncation_256,256,13,Avını sıkarak avlanan sürüngen hangisidir?,1,0.7371,Piton sanılanın aksine zehirsiz bir yılandır ama avlarını boğarak öldürürler.,True
+exp2,manual_truncation_256,256,13,Avını sıkarak avlanan sürüngen hangisidir?,2,0.6512,Benim adım muhammed.,False
+exp2,manual_truncation_256,256,13,Avını sıkarak avlanan sürüngen hangisidir?,3,0.632,Bilgisayar Mühendisliği 4. sınıf öğrencisiyim.,False
+exp2,manual_truncation_256,256,13,Avını sıkarak avlanan sürüngen hangisidir?,4,0.6246,Yapay zeka çalışmalarında en çok Python dili kullanılır.,False
+exp2,manual_truncation_256,256,13,Avını sıkarak avlanan sürüngen hangisidir?,5,0.6213,Duplantis olimpiyatlarda sırıkla atlama dünya rekoru sahibidir.,False
+exp2,manual_truncation_256,256,13,Avını sıkarak avlanan sürüngen hangisidir?,6,0.6194,Dünya geoit şeklindedir.,False
+exp2,manual_truncation_256,256,13,Avını sıkarak avlanan sürüngen hangisidir?,7,0.6153,İş sağlığı dersinin vizesinden 85 aldım.,False
+exp2,manual_truncation_256,256,13,Avını sıkarak avlanan sürüngen hangisidir?,8,0.615,Veritabanına bağlanamıyorum.,False
+exp2,manual_truncation_256,256,13,Avını sıkarak avlanan sürüngen hangisidir?,9,0.6063,"Mimar Sinan, Kayseri'nin Ağırnas kasabasında doğmuştur.",False
+exp2,manual_truncation_256,256,13,Avını sıkarak avlanan sürüngen hangisidir?,10,0.5926,"Menemen, yumurta, domates ve biberden oluşur.",False
+exp2,manual_truncation_256,256,13,Avını sıkarak avlanan sürüngen hangisidir?,11,0.5894,"Mimar Sinan, Osmanlı'da hassa başmimarı olarak 50 yıl görev yaptı.",False
+exp2,manual_truncation_256,256,13,Avını sıkarak avlanan sürüngen hangisidir?,12,0.5703,DB connection fails.,False
+exp2,manual_truncation_256,256,13,Avını sıkarak avlanan sürüngen hangisidir?,13,0.56,"Mimar Sinan, Süleymaniye Camii'nin inşasını 1557 yılında tamamladı.",False
+exp2,model_truncation_256,256,1,Gezegenimizin biçimi nasıldır?,1,0.7683,Dünya geoit şeklindedir.,True
+exp2,model_truncation_256,256,1,Gezegenimizin biçimi nasıldır?,2,0.6249,Bilgisayar Mühendisliği 4. sınıf öğrencisiyim.,False
+exp2,model_truncation_256,256,1,Gezegenimizin biçimi nasıldır?,3,0.6108,Benim adım muhammed.,False
+exp2,model_truncation_256,256,1,Gezegenimizin biçimi nasıldır?,4,0.5974,"Mimar Sinan, Kayseri'nin Ağırnas kasabasında doğmuştur.",False
+exp2,model_truncation_256,256,1,Gezegenimizin biçimi nasıldır?,5,0.5948,Veritabanına bağlanamıyorum.,False
+exp2,model_truncation_256,256,1,Gezegenimizin biçimi nasıldır?,6,0.5902,"Menemen, yumurta, domates ve biberden oluşur.",False
+exp2,model_truncation_256,256,1,Gezegenimizin biçimi nasıldır?,7,0.5869,Yapay zeka çalışmalarında en çok Python dili kullanılır.,False
+exp2,model_truncation_256,256,1,Gezegenimizin biçimi nasıldır?,8,0.58,İş sağlığı dersinin vizesinden 85 aldım.,False
+exp2,model_truncation_256,256,1,Gezegenimizin biçimi nasıldır?,9,0.5631,Duplantis olimpiyatlarda sırıkla atlama dünya rekoru sahibidir.,False
+exp2,model_truncation_256,256,1,Gezegenimizin biçimi nasıldır?,10,0.5548,Piton sanılanın aksine zehirsiz bir yılandır ama avlarını boğarak öldürürler.,False
+exp2,model_truncation_256,256,1,Gezegenimizin biçimi nasıldır?,11,0.5229,"Mimar Sinan, Osmanlı'da hassa başmimarı olarak 50 yıl görev yaptı.",False
+exp2,model_truncation_256,256,1,Gezegenimizin biçimi nasıldır?,12,0.5209,DB connection fails.,False
+exp2,model_truncation_256,256,1,Gezegenimizin biçimi nasıldır?,13,0.516,"Mimar Sinan, Süleymaniye Camii'nin inşasını 1557 yılında tamamladı.",False
+exp2,model_truncation_256,256,2,Süleymaniye Camii'nin yapımı hangi tarihte sona erdi?,1,0.8558,"Mimar Sinan, Süleymaniye Camii'nin inşasını 1557 yılında tamamladı.",True
+exp2,model_truncation_256,256,2,Süleymaniye Camii'nin yapımı hangi tarihte sona erdi?,2,0.6808,"Mimar Sinan, Osmanlı'da hassa başmimarı olarak 50 yıl görev yaptı.",False
+exp2,model_truncation_256,256,2,Süleymaniye Camii'nin yapımı hangi tarihte sona erdi?,3,0.6282,Benim adım muhammed.,False
+exp2,model_truncation_256,256,2,Süleymaniye Camii'nin yapımı hangi tarihte sona erdi?,4,0.6247,"Mimar Sinan, Kayseri'nin Ağırnas kasabasında doğmuştur.",False
+exp2,model_truncation_256,256,2,Süleymaniye Camii'nin yapımı hangi tarihte sona erdi?,5,0.5852,Bilgisayar Mühendisliği 4. sınıf öğrencisiyim.,False
+exp2,model_truncation_256,256,2,Süleymaniye Camii'nin yapımı hangi tarihte sona erdi?,6,0.581,"Menemen, yumurta, domates ve biberden oluşur.",False
+exp2,model_truncation_256,256,2,Süleymaniye Camii'nin yapımı hangi tarihte sona erdi?,7,0.5789,Veritabanına bağlanamıyorum.,False
+exp2,model_truncation_256,256,2,Süleymaniye Camii'nin yapımı hangi tarihte sona erdi?,8,0.566,İş sağlığı dersinin vizesinden 85 aldım.,False
+exp2,model_truncation_256,256,2,Süleymaniye Camii'nin yapımı hangi tarihte sona erdi?,9,0.5643,Dünya geoit şeklindedir.,False
+exp2,model_truncation_256,256,2,Süleymaniye Camii'nin yapımı hangi tarihte sona erdi?,10,0.5431,Duplantis olimpiyatlarda sırıkla atlama dünya rekoru sahibidir.,False
+exp2,model_truncation_256,256,2,Süleymaniye Camii'nin yapımı hangi tarihte sona erdi?,11,0.5305,Yapay zeka çalışmalarında en çok Python dili kullanılır.,False
+exp2,model_truncation_256,256,2,Süleymaniye Camii'nin yapımı hangi tarihte sona erdi?,12,0.5295,Piton sanılanın aksine zehirsiz bir yılandır ama avlarını boğarak öldürürler.,False
+exp2,model_truncation_256,256,2,Süleymaniye Camii'nin yapımı hangi tarihte sona erdi?,13,0.5246,DB connection fails.,False
+exp2,model_truncation_256,256,3,Sarayın en üst düzey mimarlık görevini yarım asır boyunca kim yürüttü?,1,0.7243,"Mimar Sinan, Osmanlı'da hassa başmimarı olarak 50 yıl görev yaptı.",True
+exp2,model_truncation_256,256,3,Sarayın en üst düzey mimarlık görevini yarım asır boyunca kim yürüttü?,2,0.6743,"Mimar Sinan, Süleymaniye Camii'nin inşasını 1557 yılında tamamladı.",False
+exp2,model_truncation_256,256,3,Sarayın en üst düzey mimarlık görevini yarım asır boyunca kim yürüttü?,3,0.6609,"Mimar Sinan, Kayseri'nin Ağırnas kasabasında doğmuştur.",False
+exp2,model_truncation_256,256,3,Sarayın en üst düzey mimarlık görevini yarım asır boyunca kim yürüttü?,4,0.6501,Bilgisayar Mühendisliği 4. sınıf öğrencisiyim.,False
+exp2,model_truncation_256,256,3,Sarayın en üst düzey mimarlık görevini yarım asır boyunca kim yürüttü?,5,0.645,Benim adım muhammed.,False
+exp2,model_truncation_256,256,3,Sarayın en üst düzey mimarlık görevini yarım asır boyunca kim yürüttü?,6,0.6324,İş sağlığı dersinin vizesinden 85 aldım.,False
+exp2,model_truncation_256,256,3,Sarayın en üst düzey mimarlık görevini yarım asır boyunca kim yürüttü?,7,0.6263,Veritabanına bağlanamıyorum.,False
+exp2,model_truncation_256,256,3,Sarayın en üst düzey mimarlık görevini yarım asır boyunca kim yürüttü?,8,0.6033,Duplantis olimpiyatlarda sırıkla atlama dünya rekoru sahibidir.,False
+exp2,model_truncation_256,256,3,Sarayın en üst düzey mimarlık görevini yarım asır boyunca kim yürüttü?,9,0.6025,Yapay zeka çalışmalarında en çok Python dili kullanılır.,False
+exp2,model_truncation_256,256,3,Sarayın en üst düzey mimarlık görevini yarım asır boyunca kim yürüttü?,10,0.5898,Dünya geoit şeklindedir.,False
+exp2,model_truncation_256,256,3,Sarayın en üst düzey mimarlık görevini yarım asır boyunca kim yürüttü?,11,0.5704,Piton sanılanın aksine zehirsiz bir yılandır ama avlarını boğarak öldürürler.,False
+exp2,model_truncation_256,256,3,Sarayın en üst düzey mimarlık görevini yarım asır boyunca kim yürüttü?,12,0.5587,DB connection fails.,False
+exp2,model_truncation_256,256,3,Sarayın en üst düzey mimarlık görevini yarım asır boyunca kim yürüttü?,13,0.5569,"Menemen, yumurta, domates ve biberden oluşur.",False
+exp2,model_truncation_256,256,4,Mimar Sinan'ın memleketi neresidir?,1,0.8561,"Mimar Sinan, Kayseri'nin Ağırnas kasabasında doğmuştur.",True
+exp2,model_truncation_256,256,4,Mimar Sinan'ın memleketi neresidir?,2,0.7885,"Mimar Sinan, Osmanlı'da hassa başmimarı olarak 50 yıl görev yaptı.",False
+exp2,model_truncation_256,256,4,Mimar Sinan'ın memleketi neresidir?,3,0.728,"Mimar Sinan, Süleymaniye Camii'nin inşasını 1557 yılında tamamladı.",False
+exp2,model_truncation_256,256,4,Mimar Sinan'ın memleketi neresidir?,4,0.6915,Benim adım muhammed.,False
+exp2,model_truncation_256,256,4,Mimar Sinan'ın memleketi neresidir?,5,0.6495,Bilgisayar Mühendisliği 4. sınıf öğrencisiyim.,False
+exp2,model_truncation_256,256,4,Mimar Sinan'ın memleketi neresidir?,6,0.6326,Veritabanına bağlanamıyorum.,False
+exp2,model_truncation_256,256,4,Mimar Sinan'ın memleketi neresidir?,7,0.6237,"Menemen, yumurta, domates ve biberden oluşur.",False
+exp2,model_truncation_256,256,4,Mimar Sinan'ın memleketi neresidir?,8,0.6026,Dünya geoit şeklindedir.,False
+exp2,model_truncation_256,256,4,Mimar Sinan'ın memleketi neresidir?,9,0.5885,Piton sanılanın aksine zehirsiz bir yılandır ama avlarını boğarak öldürürler.,False
+exp2,model_truncation_256,256,4,Mimar Sinan'ın memleketi neresidir?,10,0.5771,İş sağlığı dersinin vizesinden 85 aldım.,False
+exp2,model_truncation_256,256,4,Mimar Sinan'ın memleketi neresidir?,11,0.5683,DB connection fails.,False
+exp2,model_truncation_256,256,4,Mimar Sinan'ın memleketi neresidir?,12,0.565,Yapay zeka çalışmalarında en çok Python dili kullanılır.,False
+exp2,model_truncation_256,256,4,Mimar Sinan'ın memleketi neresidir?,13,0.5439,Duplantis olimpiyatlarda sırıkla atlama dünya rekoru sahibidir.,False
+exp2,model_truncation_256,256,5,Ara sınav notum kaçtı?,1,0.7104,İş sağlığı dersinin vizesinden 85 aldım.,True
+exp2,model_truncation_256,256,5,Ara sınav notum kaçtı?,2,0.7061,Veritabanına bağlanamıyorum.,False
+exp2,model_truncation_256,256,5,Ara sınav notum kaçtı?,3,0.7055,Bilgisayar Mühendisliği 4. sınıf öğrencisiyim.,False
+exp2,model_truncation_256,256,5,Ara sınav notum kaçtı?,4,0.6808,Benim adım muhammed.,False
+exp2,model_truncation_256,256,5,Ara sınav notum kaçtı?,5,0.6427,DB connection fails.,False
+exp2,model_truncation_256,256,5,Ara sınav notum kaçtı?,6,0.6026,"Mimar Sinan, Kayseri'nin Ağırnas kasabasında doğmuştur.",False
+exp2,model_truncation_256,256,5,Ara sınav notum kaçtı?,7,0.6023,Duplantis olimpiyatlarda sırıkla atlama dünya rekoru sahibidir.,False
+exp2,model_truncation_256,256,5,Ara sınav notum kaçtı?,8,0.6002,Dünya geoit şeklindedir.,False
+exp2,model_truncation_256,256,5,Ara sınav notum kaçtı?,9,0.5982,Yapay zeka çalışmalarında en çok Python dili kullanılır.,False
+exp2,model_truncation_256,256,5,Ara sınav notum kaçtı?,10,0.5914,Piton sanılanın aksine zehirsiz bir yılandır ama avlarını boğarak öldürürler.,False
+exp2,model_truncation_256,256,5,Ara sınav notum kaçtı?,11,0.5751,"Mimar Sinan, Osmanlı'da hassa başmimarı olarak 50 yıl görev yaptı.",False
+exp2,model_truncation_256,256,5,Ara sınav notum kaçtı?,12,0.5699,"Menemen, yumurta, domates ve biberden oluşur.",False
+exp2,model_truncation_256,256,5,Ara sınav notum kaçtı?,13,0.5474,"Mimar Sinan, Süleymaniye Camii'nin inşasını 1557 yılında tamamladı.",False
+exp2,model_truncation_256,256,6,İsmin ne?,1,0.7927,Benim adım muhammed.,True
+exp2,model_truncation_256,256,6,İsmin ne?,2,0.7175,Bilgisayar Mühendisliği 4. sınıf öğrencisiyim.,False
+exp2,model_truncation_256,256,6,İsmin ne?,3,0.7046,Veritabanına bağlanamıyorum.,False
+exp2,model_truncation_256,256,6,İsmin ne?,4,0.6937,Dünya geoit şeklindedir.,False
+exp2,model_truncation_256,256,6,İsmin ne?,5,0.6833,"Mimar Sinan, Kayseri'nin Ağırnas kasabasında doğmuştur.",False
+exp2,model_truncation_256,256,6,İsmin ne?,6,0.6604,İş sağlığı dersinin vizesinden 85 aldım.,False
+exp2,model_truncation_256,256,6,İsmin ne?,7,0.6526,"Mimar Sinan, Osmanlı'da hassa başmimarı olarak 50 yıl görev yaptı.",False
+exp2,model_truncation_256,256,6,İsmin ne?,8,0.6477,"Menemen, yumurta, domates ve biberden oluşur.",False
+exp2,model_truncation_256,256,6,İsmin ne?,9,0.6382,Yapay zeka çalışmalarında en çok Python dili kullanılır.,False
+exp2,model_truncation_256,256,6,İsmin ne?,10,0.6258,Piton sanılanın aksine zehirsiz bir yılandır ama avlarını boğarak öldürürler.,False
+exp2,model_truncation_256,256,6,İsmin ne?,11,0.6098,DB connection fails.,False
+exp2,model_truncation_256,256,6,İsmin ne?,12,0.6009,"Mimar Sinan, Süleymaniye Camii'nin inşasını 1557 yılında tamamladı.",False
+exp2,model_truncation_256,256,6,İsmin ne?,13,0.5923,Duplantis olimpiyatlarda sırıkla atlama dünya rekoru sahibidir.,False
+exp2,model_truncation_256,256,7,Üniversitede hangi bölümü okuyorsun?,1,0.7489,Bilgisayar Mühendisliği 4. sınıf öğrencisiyim.,True
+exp2,model_truncation_256,256,7,Üniversitede hangi bölümü okuyorsun?,2,0.7392,İş sağlığı dersinin vizesinden 85 aldım.,False
+exp2,model_truncation_256,256,7,Üniversitede hangi bölümü okuyorsun?,3,0.6936,Veritabanına bağlanamıyorum.,False
+exp2,model_truncation_256,256,7,Üniversitede hangi bölümü okuyorsun?,4,0.6578,Benim adım muhammed.,False
+exp2,model_truncation_256,256,7,Üniversitede hangi bölümü okuyorsun?,5,0.6421,Yapay zeka çalışmalarında en çok Python dili kullanılır.,False
+exp2,model_truncation_256,256,7,Üniversitede hangi bölümü okuyorsun?,6,0.6226,"Menemen, yumurta, domates ve biberden oluşur.",False
+exp2,model_truncation_256,256,7,Üniversitede hangi bölümü okuyorsun?,7,0.6064,Dünya geoit şeklindedir.,False
+exp2,model_truncation_256,256,7,Üniversitede hangi bölümü okuyorsun?,8,0.6041,"Mimar Sinan, Kayseri'nin Ağırnas kasabasında doğmuştur.",False
+exp2,model_truncation_256,256,7,Üniversitede hangi bölümü okuyorsun?,9,0.5867,DB connection fails.,False
+exp2,model_truncation_256,256,7,Üniversitede hangi bölümü okuyorsun?,10,0.5827,"Mimar Sinan, Osmanlı'da hassa başmimarı olarak 50 yıl görev yaptı.",False
+exp2,model_truncation_256,256,7,Üniversitede hangi bölümü okuyorsun?,11,0.5723,Piton sanılanın aksine zehirsiz bir yılandır ama avlarını boğarak öldürürler.,False
+exp2,model_truncation_256,256,7,Üniversitede hangi bölümü okuyorsun?,12,0.5571,Duplantis olimpiyatlarda sırıkla atlama dünya rekoru sahibidir.,False
+exp2,model_truncation_256,256,7,Üniversitede hangi bölümü okuyorsun?,13,0.5314,"Mimar Sinan, Süleymaniye Camii'nin inşasını 1557 yılında tamamladı.",False
+exp2,model_truncation_256,256,8,Database connection error,1,0.9278,DB connection fails.,True
+exp2,model_truncation_256,256,8,Database connection error,2,0.8497,Veritabanına bağlanamıyorum.,True
+exp2,model_truncation_256,256,8,Database connection error,3,0.6457,İş sağlığı dersinin vizesinden 85 aldım.,False
+exp2,model_truncation_256,256,8,Database connection error,4,0.6308,Bilgisayar Mühendisliği 4. sınıf öğrencisiyim.,False
+exp2,model_truncation_256,256,8,Database connection error,5,0.6072,Benim adım muhammed.,False
+exp2,model_truncation_256,256,8,Database connection error,6,0.5418,Yapay zeka çalışmalarında en çok Python dili kullanılır.,False
+exp2,model_truncation_256,256,8,Database connection error,7,0.5393,Duplantis olimpiyatlarda sırıkla atlama dünya rekoru sahibidir.,False
+exp2,model_truncation_256,256,8,Database connection error,8,0.5344,Dünya geoit şeklindedir.,False
+exp2,model_truncation_256,256,8,Database connection error,9,0.5184,"Menemen, yumurta, domates ve biberden oluşur.",False
+exp2,model_truncation_256,256,8,Database connection error,10,0.5034,Piton sanılanın aksine zehirsiz bir yılandır ama avlarını boğarak öldürürler.,False
+exp2,model_truncation_256,256,8,Database connection error,11,0.494,"Mimar Sinan, Osmanlı'da hassa başmimarı olarak 50 yıl görev yaptı.",False
+exp2,model_truncation_256,256,8,Database connection error,12,0.4928,"Mimar Sinan, Kayseri'nin Ağırnas kasabasında doğmuştur.",False
+exp2,model_truncation_256,256,8,Database connection error,13,0.4727,"Mimar Sinan, Süleymaniye Camii'nin inşasını 1557 yılında tamamladı.",False
+exp2,model_truncation_256,256,9,Sunucudaki veriye erişim hatası alıyorum,1,0.8183,Veritabanına bağlanamıyorum.,True
+exp2,model_truncation_256,256,9,Sunucudaki veriye erişim hatası alıyorum,2,0.7042,İş sağlığı dersinin vizesinden 85 aldım.,False
+exp2,model_truncation_256,256,9,Sunucudaki veriye erişim hatası alıyorum,3,0.7027,Bilgisayar Mühendisliği 4. sınıf öğrencisiyim.,False
+exp2,model_truncation_256,256,9,Sunucudaki veriye erişim hatası alıyorum,4,0.6899,DB connection fails.,True
+exp2,model_truncation_256,256,9,Sunucudaki veriye erişim hatası alıyorum,5,0.6699,Benim adım muhammed.,False
+exp2,model_truncation_256,256,9,Sunucudaki veriye erişim hatası alıyorum,6,0.6382,Duplantis olimpiyatlarda sırıkla atlama dünya rekoru sahibidir.,False
+exp2,model_truncation_256,256,9,Sunucudaki veriye erişim hatası alıyorum,7,0.6257,Piton sanılanın aksine zehirsiz bir yılandır ama avlarını boğarak öldürürler.,False
+exp2,model_truncation_256,256,9,Sunucudaki veriye erişim hatası alıyorum,8,0.6204,Yapay zeka çalışmalarında en çok Python dili kullanılır.,False
+exp2,model_truncation_256,256,9,Sunucudaki veriye erişim hatası alıyorum,9,0.5981,"Menemen, yumurta, domates ve biberden oluşur.",False
+exp2,model_truncation_256,256,9,Sunucudaki veriye erişim hatası alıyorum,10,0.5867,Dünya geoit şeklindedir.,False
+exp2,model_truncation_256,256,9,Sunucudaki veriye erişim hatası alıyorum,11,0.5718,"Mimar Sinan, Osmanlı'da hassa başmimarı olarak 50 yıl görev yaptı.",False
+exp2,model_truncation_256,256,9,Sunucudaki veriye erişim hatası alıyorum,12,0.5666,"Mimar Sinan, Süleymaniye Camii'nin inşasını 1557 yılında tamamladı.",False
+exp2,model_truncation_256,256,9,Sunucudaki veriye erişim hatası alıyorum,13,0.5603,"Mimar Sinan, Kayseri'nin Ağırnas kasabasında doğmuştur.",False
+exp2,model_truncation_256,256,10,Kahvaltılık sıcak yemeğin malzemeleri nelerdir?,1,0.6904,"Menemen, yumurta, domates ve biberden oluşur.",True
+exp2,model_truncation_256,256,10,Kahvaltılık sıcak yemeğin malzemeleri nelerdir?,2,0.6195,Veritabanına bağlanamıyorum.,False
+exp2,model_truncation_256,256,10,Kahvaltılık sıcak yemeğin malzemeleri nelerdir?,3,0.6072,İş sağlığı dersinin vizesinden 85 aldım.,False
+exp2,model_truncation_256,256,10,Kahvaltılık sıcak yemeğin malzemeleri nelerdir?,4,0.5767,Bilgisayar Mühendisliği 4. sınıf öğrencisiyim.,False
+exp2,model_truncation_256,256,10,Kahvaltılık sıcak yemeğin malzemeleri nelerdir?,5,0.5746,Dünya geoit şeklindedir.,False
+exp2,model_truncation_256,256,10,Kahvaltılık sıcak yemeğin malzemeleri nelerdir?,6,0.5628,Benim adım muhammed.,False
+exp2,model_truncation_256,256,10,Kahvaltılık sıcak yemeğin malzemeleri nelerdir?,7,0.5407,"Mimar Sinan, Kayseri'nin Ağırnas kasabasında doğmuştur.",False
+exp2,model_truncation_256,256,10,Kahvaltılık sıcak yemeğin malzemeleri nelerdir?,8,0.5403,DB connection fails.,False
+exp2,model_truncation_256,256,10,Kahvaltılık sıcak yemeğin malzemeleri nelerdir?,9,0.529,Yapay zeka çalışmalarında en çok Python dili kullanılır.,False
+exp2,model_truncation_256,256,10,Kahvaltılık sıcak yemeğin malzemeleri nelerdir?,10,0.517,Duplantis olimpiyatlarda sırıkla atlama dünya rekoru sahibidir.,False
+exp2,model_truncation_256,256,10,Kahvaltılık sıcak yemeğin malzemeleri nelerdir?,11,0.506,"Mimar Sinan, Osmanlı'da hassa başmimarı olarak 50 yıl görev yaptı.",False
+exp2,model_truncation_256,256,10,Kahvaltılık sıcak yemeğin malzemeleri nelerdir?,12,0.5018,Piton sanılanın aksine zehirsiz bir yılandır ama avlarını boğarak öldürürler.,False
+exp2,model_truncation_256,256,10,Kahvaltılık sıcak yemeğin malzemeleri nelerdir?,13,0.4754,"Mimar Sinan, Süleymaniye Camii'nin inşasını 1557 yılında tamamladı.",False
+exp2,model_truncation_256,256,11,Atletizmde rekor kıran sporcu kim?,1,0.7868,Duplantis olimpiyatlarda sırıkla atlama dünya rekoru sahibidir.,True
+exp2,model_truncation_256,256,11,Atletizmde rekor kıran sporcu kim?,2,0.6743,Veritabanına bağlanamıyorum.,False
+exp2,model_truncation_256,256,11,Atletizmde rekor kıran sporcu kim?,3,0.6689,Bilgisayar Mühendisliği 4. sınıf öğrencisiyim.,False
+exp2,model_truncation_256,256,11,Atletizmde rekor kıran sporcu kim?,4,0.655,Benim adım muhammed.,False
+exp2,model_truncation_256,256,11,Atletizmde rekor kıran sporcu kim?,5,0.6456,İş sağlığı dersinin vizesinden 85 aldım.,False
+exp2,model_truncation_256,256,11,Atletizmde rekor kıran sporcu kim?,6,0.5992,DB connection fails.,False
+exp2,model_truncation_256,256,11,Atletizmde rekor kıran sporcu kim?,7,0.5974,Yapay zeka çalışmalarında en çok Python dili kullanılır.,False
+exp2,model_truncation_256,256,11,Atletizmde rekor kıran sporcu kim?,8,0.5757,Dünya geoit şeklindedir.,False
+exp2,model_truncation_256,256,11,Atletizmde rekor kıran sporcu kim?,9,0.5729,Piton sanılanın aksine zehirsiz bir yılandır ama avlarını boğarak öldürürler.,False
+exp2,model_truncation_256,256,11,Atletizmde rekor kıran sporcu kim?,10,0.5688,"Mimar Sinan, Osmanlı'da hassa başmimarı olarak 50 yıl görev yaptı.",False
+exp2,model_truncation_256,256,11,Atletizmde rekor kıran sporcu kim?,11,0.5684,"Mimar Sinan, Kayseri'nin Ağırnas kasabasında doğmuştur.",False
+exp2,model_truncation_256,256,11,Atletizmde rekor kıran sporcu kim?,12,0.5524,"Menemen, yumurta, domates ve biberden oluşur.",False
+exp2,model_truncation_256,256,11,Atletizmde rekor kıran sporcu kim?,13,0.5244,"Mimar Sinan, Süleymaniye Camii'nin inşasını 1557 yılında tamamladı.",False
+exp2,model_truncation_256,256,12,Makine öğrenmesi için en popüler yazılım dili hangisi?,1,0.8036,Yapay zeka çalışmalarında en çok Python dili kullanılır.,True
+exp2,model_truncation_256,256,12,Makine öğrenmesi için en popüler yazılım dili hangisi?,2,0.6966,Bilgisayar Mühendisliği 4. sınıf öğrencisiyim.,False
+exp2,model_truncation_256,256,12,Makine öğrenmesi için en popüler yazılım dili hangisi?,3,0.6719,İş sağlığı dersinin vizesinden 85 aldım.,False
+exp2,model_truncation_256,256,12,Makine öğrenmesi için en popüler yazılım dili hangisi?,4,0.6662,Veritabanına bağlanamıyorum.,False
+exp2,model_truncation_256,256,12,Makine öğrenmesi için en popüler yazılım dili hangisi?,5,0.6515,Benim adım muhammed.,False
+exp2,model_truncation_256,256,12,Makine öğrenmesi için en popüler yazılım dili hangisi?,6,0.641,Dünya geoit şeklindedir.,False
+exp2,model_truncation_256,256,12,Makine öğrenmesi için en popüler yazılım dili hangisi?,7,0.5796,Duplantis olimpiyatlarda sırıkla atlama dünya rekoru sahibidir.,False
+exp2,model_truncation_256,256,12,Makine öğrenmesi için en popüler yazılım dili hangisi?,8,0.5703,Piton sanılanın aksine zehirsiz bir yılandır ama avlarını boğarak öldürürler.,False
+exp2,model_truncation_256,256,12,Makine öğrenmesi için en popüler yazılım dili hangisi?,9,0.5689,"Menemen, yumurta, domates ve biberden oluşur.",False
+exp2,model_truncation_256,256,12,Makine öğrenmesi için en popüler yazılım dili hangisi?,10,0.5676,"Mimar Sinan, Kayseri'nin Ağırnas kasabasında doğmuştur.",False
+exp2,model_truncation_256,256,12,Makine öğrenmesi için en popüler yazılım dili hangisi?,11,0.5587,DB connection fails.,False
+exp2,model_truncation_256,256,12,Makine öğrenmesi için en popüler yazılım dili hangisi?,12,0.544,"Mimar Sinan, Osmanlı'da hassa başmimarı olarak 50 yıl görev yaptı.",False
+exp2,model_truncation_256,256,12,Makine öğrenmesi için en popüler yazılım dili hangisi?,13,0.5256,"Mimar Sinan, Süleymaniye Camii'nin inşasını 1557 yılında tamamladı.",False
+exp2,model_truncation_256,256,13,Avını sıkarak avlanan sürüngen hangisidir?,1,0.7371,Piton sanılanın aksine zehirsiz bir yılandır ama avlarını boğarak öldürürler.,True
+exp2,model_truncation_256,256,13,Avını sıkarak avlanan sürüngen hangisidir?,2,0.6512,Benim adım muhammed.,False
+exp2,model_truncation_256,256,13,Avını sıkarak avlanan sürüngen hangisidir?,3,0.632,Bilgisayar Mühendisliği 4. sınıf öğrencisiyim.,False
+exp2,model_truncation_256,256,13,Avını sıkarak avlanan sürüngen hangisidir?,4,0.6246,Yapay zeka çalışmalarında en çok Python dili kullanılır.,False
+exp2,model_truncation_256,256,13,Avını sıkarak avlanan sürüngen hangisidir?,5,0.6213,Duplantis olimpiyatlarda sırıkla atlama dünya rekoru sahibidir.,False
+exp2,model_truncation_256,256,13,Avını sıkarak avlanan sürüngen hangisidir?,6,0.6194,Dünya geoit şeklindedir.,False
+exp2,model_truncation_256,256,13,Avını sıkarak avlanan sürüngen hangisidir?,7,0.6153,İş sağlığı dersinin vizesinden 85 aldım.,False
+exp2,model_truncation_256,256,13,Avını sıkarak avlanan sürüngen hangisidir?,8,0.615,Veritabanına bağlanamıyorum.,False
+exp2,model_truncation_256,256,13,Avını sıkarak avlanan sürüngen hangisidir?,9,0.6063,"Mimar Sinan, Kayseri'nin Ağırnas kasabasında doğmuştur.",False
+exp2,model_truncation_256,256,13,Avını sıkarak avlanan sürüngen hangisidir?,10,0.5926,"Menemen, yumurta, domates ve biberden oluşur.",False
+exp2,model_truncation_256,256,13,Avını sıkarak avlanan sürüngen hangisidir?,11,0.5894,"Mimar Sinan, Osmanlı'da hassa başmimarı olarak 50 yıl görev yaptı.",False
+exp2,model_truncation_256,256,13,Avını sıkarak avlanan sürüngen hangisidir?,12,0.5703,DB connection fails.,False
+exp2,model_truncation_256,256,13,Avını sıkarak avlanan sürüngen hangisidir?,13,0.56,"Mimar Sinan, Süleymaniye Camii'nin inşasını 1557 yılında tamamladı.",False

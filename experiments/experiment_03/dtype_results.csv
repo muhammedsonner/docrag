@@ -1,0 +1,16 @@
+﻿dtype,tekrar,belge_suresi_sn,sorgu_suresi_sn,toplam_sn,belge_cumle_per_sn,sorgu_cumle_per_sn,not
+float32,1,0.6190,0.5848,1.2038,21.0,22.2,
+float32,2,0.6561,0.5442,1.2003,19.8,23.9,
+float32,3,0.6185,0.6895,1.3080,21.0,18.9,
+float32,4,0.8560,0.5737,1.4297,15.2,22.7,
+float32,5,0.6309,0.5963,1.2272,20.6,21.8,
+bfloat16,1,5.2713,4.5591,9.8304,2.5,2.9,
+bfloat16,2,5.1742,4.5340,9.7082,2.5,2.9,
+bfloat16,3,5.2655,4.6196,9.8851,2.5,2.8,
+bfloat16,4,5.2980,4.6548,9.9528,2.5,2.8,
+bfloat16,5,5.4378,4.7330,10.1708,2.4,2.7,
+float32,ortalama,0.6761,0.5977,1.2738,19.2,21.8,betiğin yazdırdığı değerlerle aynı (0.6761/0.5977 ve 5.2894/4.6201)
+bfloat16,ortalama,5.2894,4.6201,9.9095,2.5,2.8,betiğin yazdırdığı değerlerle aynı (0.6761/0.5977 ve 5.2894/4.6201)
+float32,medyan,0.6309,0.5848,1.2157,20.6,22.2,float32 belge koşusu 4 (0.8560) aykırı değer; medyan ondan etkilenmez
+bfloat16,medyan,5.2713,4.6196,9.8909,2.5,2.8,
+bfloat16/float32,yavaşlık oranı (ortalama),7.82,7.73,7.78,,,"13 cümle, ısınma sonrası, sıra: önce float32 sonra bfloat16; sırayı tersine çeviren kontrol yapılmadı"

@@ -1,4 +1,28 @@
-.venv/
+# Python
 __pycache__/
-*.pyc
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Virtual environments & secrets
+.venv/
+venv/
 .env
+.env.*
+!.env.example
+
+# IDE & editors
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs & local caches
+*.log
+.hf_cache/
+*.safetensors

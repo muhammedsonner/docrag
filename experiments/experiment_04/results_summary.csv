@@ -1,0 +1,38 @@
+﻿bolum,metrik,kosul,deger,birim,kaynak_script,not
+prefix,belge öneki maliyeti,'title: none | text: ',6,token,04_dataset_prefix_cost.py,tokens(önek+örnek cümle) - tokens(örnek cümle); özel token'lar hariç
+prefix,sorgu öneki maliyeti,'task: search result | query: ',7,token,04_dataset_prefix_cost.py,aynı yöntem; query/SearchQuery/Retrieval adları aynı metne gider
+prefix,özel token maliyeti,her metin,2,token,04_tokenizer.py,tok(metin) ile add_special_tokens=False farkı 12 cümlenin hepsinde 2
+corpus,metin sayısı,XQuAD-tr paragraflar,240,adet,04_dataset_prefix_cost.py,"google/xquad, config xquad.tr, split validation"
+corpus,toplam kelime,XQuAD-tr paragraflar,24327,kelime,04_dataset_prefix_cost.py,kelime = boşluğa göre split()
+corpus,toplam token,XQuAD-tr paragraflar,52704,token,04_dataset_prefix_cost.py,önek ve özel token'lar hariç
+corpus,token/kelime (toplam/toplam),XQuAD-tr paragraflar,2.17,token/kelime,04_dataset_prefix_cost.py,cümle oranlarının ortalaması DEĞİL
+corpus,metin başına token min,XQuAD-tr paragraflar,42,token,04_dataset_prefix_cost.py,
+corpus,metin başına token medyan,XQuAD-tr paragraflar,198,token,04_dataset_prefix_cost.py,
+corpus,metin başına token ortalama,XQuAD-tr paragraflar,220,token,04_dataset_prefix_cost.py,
+corpus,metin başına token max,XQuAD-tr paragraflar,842,token,04_dataset_prefix_cost.py,
+corpus,metin sayısı,XQuAD-tr sorular,1190,adet,04_dataset_prefix_cost.py,
+corpus,toplam kelime,XQuAD-tr sorular,9448,kelime,04_dataset_prefix_cost.py,kelime = boşluğa göre split()
+corpus,toplam token,XQuAD-tr sorular,20015,token,04_dataset_prefix_cost.py,önek ve özel token'lar hariç
+corpus,token/kelime (toplam/toplam),XQuAD-tr sorular,2.12,token/kelime,04_dataset_prefix_cost.py,cümle oranlarının ortalaması DEĞİL
+corpus,metin başına token min,XQuAD-tr sorular,4,token,04_dataset_prefix_cost.py,
+corpus,metin başına token medyan,XQuAD-tr sorular,16,token,04_dataset_prefix_cost.py,
+corpus,metin başına token ortalama,XQuAD-tr sorular,17,token,04_dataset_prefix_cost.py,
+corpus,metin başına token max,XQuAD-tr sorular,44,token,04_dataset_prefix_cost.py,
+tokenizer,token/kelime (toplam/toplam),"TR, 6 cümle",2.72,token/kelime,04_tokenizer.py,"117 token / 43 kelime, özel token'sız"
+tokenizer,token/kelime (toplam/toplam),"EN, 6 cümle",1.23,token/kelime,04_tokenizer.py,"95 token / 77 kelime, özel token'sız"
+tokenizer,cümle oranlarının ortalaması,"TR, 6 cümle",3.9,token/kelime,04_tokenizer.py,yanıltıcı: kısa cümleler ve uç örnek oranı şişiriyor
+tokenizer,cümle oranlarının ortalaması,"EN, 6 cümle",1.26,token/kelime,04_tokenizer.py,yanıltıcı: aynı sebep
+hiz_ram,işlenen token,"240 paragraf, batch=8, float32, 1 çalıştırma, max_seq_length=1024",54575,token,"04_speed_ram_cost (ilk uzun sürüm, repoda yok)",önek + özel token'lar dahil (52704 ham token + 240 x ~8)
+hiz_ram,süre,"240 paragraf, batch=8, float32, 1 çalıştırma, max_seq_length=1024",123.3,sn,"04_speed_ram_cost (ilk uzun sürüm, repoda yok)",
+hiz_ram,hız,"240 paragraf, batch=8, float32, 1 çalıştırma, max_seq_length=1024",443,token/sn,"04_speed_ram_cost (ilk uzun sürüm, repoda yok)",
+hiz_ram,hız,"240 paragraf, batch=8, float32, 1 çalıştırma, max_seq_length=1024",1.9,paragraf/sn,"04_speed_ram_cost (ilk uzun sürüm, repoda yok)",
+hiz_ram,RAM (model yüklenmeden önce),psutil rss,448,MB,"04_speed_ram_cost (ilk uzun sürüm, repoda yok)",
+hiz_ram,RAM (model yüklendikten sonra),psutil rss,1789,MB,"04_speed_ram_cost (ilk uzun sürüm, repoda yok)",
+hiz_ram,RAM zirve,psutil peak_wset,1936,MB,"04_speed_ram_cost (ilk uzun sürüm, repoda yok)",model yüklenirken oluştu; embed sırasında aşılmadı
+hiz_ram,RAM (embed sonrası),psutil rss,702,MB,"04_speed_ram_cost (ilk uzun sürüm, repoda yok)",GÜVENİLMEZ: Windows boşta sayfaları işlemden çıkarıyor; zirve değerini kullan
+thread,süre,"thread=4, 40 paragraf, batch=8, float32, 1 çalıştırma, max_seq_length=512",23.0,sn,04_speed_threads.py,ısınma çağrısı sonrası ölçüldü
+thread,hız,"thread=4, 40 paragraf, batch=8, float32, 1 çalıştırma, max_seq_length=512",385,token/sn,04_speed_threads.py,"toplam token ≈ hız x süre ≈ 8850 (yazdırılmadı, türetildi)"
+thread,süre,"thread=6, 40 paragraf, batch=8, float32, 1 çalıştırma, max_seq_length=512",22.1,sn,04_speed_threads.py,ısınma çağrısı sonrası ölçüldü
+thread,hız,"thread=6, 40 paragraf, batch=8, float32, 1 çalıştırma, max_seq_length=512",400,token/sn,04_speed_threads.py,"toplam token ≈ hız x süre ≈ 8850 (yazdırılmadı, türetildi)"
+thread,süre,"thread=8, 40 paragraf, batch=8, float32, 1 çalıştırma, max_seq_length=512",19.8,sn,04_speed_threads.py,ısınma çağrısı sonrası ölçüldü
+thread,hız,"thread=8, 40 paragraf, batch=8, float32, 1 çalıştırma, max_seq_length=512",447,token/sn,04_speed_threads.py,"toplam token ≈ hız x süre ≈ 8850 (yazdırılmadı, türetildi)"

@@ -1,0 +1,13 @@
+﻿tur,dil,kelime,token_ozel_dahil,token_ozelsiz,token_per_kelime,metin
+kısa,TR,3,10,8,2.67,Kitap okumayı seviyorum.
+kısa,EN,4,7,5,1.25,I love reading books.
+orta,TR,3,11,9,3.00,Yarın toplantıya gelemeyeceğim.
+orta,EN,10,15,13,1.30,I won't be able to come to the meeting tomorrow.
+eklemeli,TR,2,11,9,4.50,Evlerimizdekilerle konuşamadık.
+eklemeli,EN,10,13,11,1.10,We could not talk with the ones in our houses.
+uç,TR,2,18,16,8.00,Çekoslovakyalılaştıramadıklarımızdan mısınız?
+uç,EN,11,15,13,1.18,Are you one of those whom we could not make Czechoslovakian?
+uzun teknik,TR,25,51,49,1.96,"Veritabanı bağlantı havuzu, her istek için yeni bir bağlantı açmak yerine önceden oluşturulmuş bağlantıları yeniden kullanarak uygulamanın yanıt süresini kısaltır ve sunucu üzerindeki yükü azaltır."
+uzun teknik,EN,30,36,34,1.13,A database connection pool shortens the application's response time and reduces the load on the server by reusing previously created connections instead of opening a new connection for every request.
+sayı/terim,TR,8,28,26,3.25,PostgreSQL 15.6 sürümünde pgvector eklentisiyle HNSW indeksi oluşturdum.
+sayı/terim,EN,12,21,19,1.58,I created an HNSW index with the pgvector extension on PostgreSQL 15.6.
