@@ -22,7 +22,8 @@ venv/
 Thumbs.db
 desktop.ini
 
-# Logs & local caches
+# Logs, data & local caches
+data/
 *.log
 .hf_cache/
 *.safetensors
