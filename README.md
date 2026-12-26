@@ -10,10 +10,10 @@ RAG sistemini geliştirmeden önce `google/embeddinggemma-2` modelinin Türkçe 
 
 ## Deneyler
 
-- **`experiments/experiment_01`:** Önek (`Document` / `SearchQuery`) kullanımı ve öneksiz karşılaştırma
-- **`experiments/experiment_02`:** 768 → 256 Matryoshka boyut kırpma (manuel vs model yerleşik `truncate_dim`)
-- **`experiments/experiment_03`:** `float32` ve `bfloat16` encode süresi karşılaştırması
-- **`experiments/experiment_04`:** Önek/özel token maliyeti, XQuAD-tr istatistikleri, TR/EN cümle çiftleri ve CPU thread hız ölçümleri
-- **`experiments/experiment_05`:** XQuAD-tr (240 paragraf, 1.190 soru) üzerinde 768 / 512 / 256 / 128 Matryoshka retrieval kalite testi
+- **`experiments/01_prefix_comparison`:** Önek (`Document` / `SearchQuery`) kullanımı ve öneksiz karşılaştırma
+- **`experiments/02_matryoshka_truncation`:** 768 → 256 Matryoshka boyut kırpma (manuel vs model yerleşik `truncate_dim`)
+- **`experiments/03_dtype_timing`:** `float32` ve `bfloat16` encode süresi karşılaştırması
+- **`experiments/04_tokenization_and_cpu_speed`:** Önek/özel token maliyeti, XQuAD-tr istatistikleri, TR/EN cümle çiftleri ve CPU thread hız ölçümleri
+- **`experiments/05_xquad_retrieval_quality`:** XQuAD-tr (240 paragraf, 1.190 soru) üzerinde 768 / 512 / 256 / 128 Matryoshka retrieval kalite testi
 
 Özet ve sonuçlar için: [experiments/REPORT.md](experiments/REPORT.md)

@@ -10,14 +10,14 @@ Bu rapor yalnızca `experiments/` altında bulunan betik ve CSV dosyalarındaki 
 
 ## Deney 01 — Prefix (`prompt_name`) Karşılaştırması
 
-- **Betikler:** [`01_with_prefix_embeddings.py`](experiment_01/01_with_prefix_embeddings.py), [`01_without_prefix_embeddings.py`](experiment_01/01_without_prefix_embeddings.py)
-- **Veri:** [`deney1_prefix_karsilastirma.csv`](experiment_01/deney1_prefix_karsilastirma.csv) (13 doküman × 13 sorgu × 2 mod = 338 satır)
+- **Betikler:** [`01_with_prefix_embeddings.py`](01_prefix_comparison/01_with_prefix_embeddings.py), [`01_without_prefix_embeddings.py`](01_prefix_comparison/01_without_prefix_embeddings.py)
+- **Veri:** [`deney1_prefix_karsilastirma.csv`](01_prefix_comparison/deney1_prefix_karsilastirma.csv) (13 doküman × 13 sorgu × 2 mod = 338 satır)
 - **Yöntem:** Dokümanlar `prompt_name="Document"`, sorgular `prompt_name="SearchQuery"` ile ve önek olmadan (`prompt_name` verilmeden) 768 boyutta encode edilip kosinüs benzerliğine göre sıralandı.
 
 ## Deney 02 — Matryoshka Boyut Kırpma (768 → 256)
 
-- **Betikler:** [`02_manual_embedding_truncation.py`](experiment_02/02_manual_embedding_truncation.py), [`02_model_embedding_truncation.py`](experiment_02/02_model_embedding_truncation.py)
-- **Veri:** [`deney2_truncation_karsilastirma.csv`](experiment_02/deney2_truncation_karsilastirma.csv) (13 doküman × 13 sorgu × 2 mod = 338 satır)
+- **Betikler:** [`02_manual_embedding_truncation.py`](02_matryoshka_truncation/02_manual_embedding_truncation.py), [`02_model_embedding_truncation.py`](02_matryoshka_truncation/02_model_embedding_truncation.py)
+- **Veri:** [`deney2_truncation_karsilastirma.csv`](02_matryoshka_truncation/deney2_truncation_karsilastirma.csv) (13 doküman × 13 sorgu × 2 mod = 338 satır)
 - **Yöntem:** İki yöntem önekli (`Document` / `SearchQuery`) olarak karşılaştırıldı:
   - `manual_truncation_256`: 768d çıktıyı `[:, :256]` ile kesip L2 normalize etme (`n_emb_queries @ n_emb_docs.T`)
   - `model_truncation_256`: Modeli `truncate_dim=256` ile yükleyip `normalize_embeddings=True` kullanma (`model.similarity`)
@@ -42,8 +42,8 @@ Bu rapor yalnızca `experiments/` altında bulunan betik ve CSV dosyalarındaki 
 
 ## Deney 03 — Dtype Süre Ölçümü
 
-- **Betik:** [`03_dtype_time.py`](experiment_03/03_dtype_time.py)
-- **Veri:** [`dtype_results.csv`](experiment_03/dtype_results.csv) (13 belge + 13 sorgu, ısınma sonrası 5 tekrar)
+- **Betik:** [`03_dtype_time.py`](03_dtype_timing/03_dtype_time.py)
+- **Veri:** [`dtype_results.csv`](03_dtype_timing/dtype_results.csv) (13 belge + 13 sorgu, ısınma sonrası 5 tekrar)
 - **Yöntem:** Önce `torch.float32`, ardından `torch.bfloat16` ile belge (`Document`) ve sorgu (`SearchQuery`) encode süreleri ölçüldü.
 
 | `dtype` | Özet | Belge Süresi | Sorgu Süresi | Toplam | Belge (cümle/sn) | Sorgu (cümle/sn) |
@@ -61,8 +61,8 @@ Bu rapor yalnızca `experiments/` altında bulunan betik ve CSV dosyalarındaki 
 
 ## Deney 04 — Tokenizasyon, Önek Maliyeti ve CPU Performansı
 
-- **Betikler:** [`04_tokenizer.py`](experiment_04/04_tokenizer.py), [`04_dataset_prefix_cost.py`](experiment_04/04_dataset_prefix_cost.py), [`04_speed_threads.py`](experiment_04/04_speed_threads.py)
-- **Veriler:** [`tokenizer_pairs.csv`](experiment_04/tokenizer_pairs.csv), [`results_summary.csv`](experiment_04/results_summary.csv)
+- **Betikler:** [`04_tokenizer.py`](04_tokenization_and_cpu_speed/04_tokenizer.py), [`04_dataset_prefix_cost.py`](04_tokenization_and_cpu_speed/04_dataset_prefix_cost.py), [`04_speed_threads.py`](04_tokenization_and_cpu_speed/04_speed_threads.py)
+- **Veriler:** [`tokenizer_pairs.csv`](04_tokenization_and_cpu_speed/tokenizer_pairs.csv), [`results_summary.csv`](04_tokenization_and_cpu_speed/results_summary.csv)
 
 ### 4.1. Önek ve Özel Token Maliyeti
 
@@ -79,7 +79,7 @@ Bu rapor yalnızca `experiments/` altında bulunan betik ve CSV dosyalarındaki 
 
 *Önek ve özel token'lar hariç değerlerdir.*
 
-### 4.3. TR / EN Paralel Cümle Çiftleri ([`tokenizer_pairs.csv`](experiment_04/tokenizer_pairs.csv))
+### 4.3. TR / EN Paralel Cümle Çiftleri ([`tokenizer_pairs.csv`](04_tokenization_and_cpu_speed/tokenizer_pairs.csv))
 
 | Tür | TR (Kelime / Token) | EN (Kelime / Token) | TR / EN Token Oranı |
 | :--- | :---: | :---: | :---: |
@@ -95,7 +95,7 @@ Bu rapor yalnızca `experiments/` altında bulunan betik ve CSV dosyalarındaki 
 
 ![Deney 04 Tokenizasyon ve CPU Performans Özeti](report_images/deney4_ozet.png)
 
-### 4.4. CPU Hız, Thread ve RAM Ölçümleri ([`results_summary.csv`](experiment_04/results_summary.csv))
+### 4.4. CPU Hız, Thread ve RAM Ölçümleri ([`results_summary.csv`](04_tokenization_and_cpu_speed/results_summary.csv))
 
 | Test | Ayar | Süre / Değer | Hız |
 | :--- | :--- | :---: | :---: |
@@ -110,8 +110,8 @@ Bu rapor yalnızca `experiments/` altında bulunan betik ve CSV dosyalarındaki 
 
 ## Deney 05 — XQuAD-tr Retrieval Kalitesi (Matryoshka 768 / 512 / 256 / 128)
 
-- **Betik:** [`05_xquad_retrieval_quality.py`](experiment_05/05_xquad_retrieval_quality.py)
-- **Veri:** [`xquad_retrieval_results.csv`](experiment_05/xquad_retrieval_results.csv) (`google/xquad`, `xquad.tr`, `validation`: 240 benzersiz paragraf, 1.190 soru)
+- **Betik:** [`05_xquad_retrieval_quality.py`](05_xquad_retrieval_quality/05_xquad_retrieval_quality.py)
+- **Veri:** [`xquad_retrieval_results.csv`](05_xquad_retrieval_quality/xquad_retrieval_results.csv) (`google/xquad`, `xquad.tr`, `validation`: 240 benzersiz paragraf, 1.190 soru)
 - **Yöntem:** `torch.set_num_threads(8)`, `max_seq_length=512`, `float32` ile tüm paragraflar (`Document`, `batch_size=8`) ve sorular (`SearchQuery`, `batch_size=32`) tek seferde 768d olarak encode edildi; her boyut için `[:, :dim]` dilimleme + L2 normalizasyon ile retrieval metrikleri hesaplandı.
 - **Encode süreleri:** 240 paragraf `116.9 sn` | 1.190 soru `61.5 sn`
 

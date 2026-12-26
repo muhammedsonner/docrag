@@ -1,0 +1,7 @@
+deney,yontem,chunk_size,overlap,toplam_belge_token,chunk_sayisi,min_token,ort_token,maks_token,sure_ms,dogrulama
+E1,fixed_size,256,0,3187,13,115,245.2,256,6.43,OK
+E2,fixed_size,512,0,3187,7,115,455.3,512,6.55,OK
+E3,fixed_size,768,0,3187,5,115,637.4,768,6.87,OK
+E4a,fixed_size,512,32,3187,7,307,482.7,512,6.86,OK
+E4b,fixed_size,512,64,3187,7,499,510.1,512,5.97,OK
+E4c,fixed_size,512,128,3187,8,499,510.4,512,7.26,OK

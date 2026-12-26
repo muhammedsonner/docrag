@@ -1,0 +1,4 @@
+deney,yontem,min_tokens_ayar,max_tokens_ayar,breakpoint_percentile,esik_benzerlik,birim_sayisi,chunk_sayisi,min_token,ort_token,maks_token,sure_sn,dogrulama
+E6_p15,semantic,100,512,15.0,0.6991,77,9,117,354.9,508,7.16,OK
+E6,semantic,100,512,20.0,0.7122,77,10,117,319.3,508,7.63,OK
+E6_p30,semantic,100,512,30.0,0.7257,77,14,113,227.8,390,7.88,OK

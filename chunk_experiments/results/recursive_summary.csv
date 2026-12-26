@@ -1,0 +1,4 @@
+deney,yontem,chunk_size,overlap,chunk_sayisi,min_token,ort_token,maks_token,sure_ms,dogrulama
+E5_256,recursive,256,0,21,59,154.0,245,17.93,OK
+E5,recursive,512,0,10,141,317.8,412,11.75,OK
+E5_768,recursive,768,0,9,152,353.2,554,8.87,OK
