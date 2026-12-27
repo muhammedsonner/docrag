@@ -9,11 +9,11 @@ import tempfile
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 
-from src.api.schemas import DocumentOut, IngestResponse, SearchRequest, SearchHit, SearchResponse, HealthResponse
+from src.api.schemas import DocumentOut, IngestResponse, SearchRequest, SearchHit, SearchResponse, HealthResponse, AskRequest, AskResponse
 
 from src.config import settings
 from src.db import delete_document, init_db, list_documents
-from src.services import RAGService
+from src.services import RAGService, LLMService
 
 
 @asynccontextmanager
@@ -22,6 +22,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
   init_db()
   app.state.rag = RAGService()
+  app.state.llm = LLMService()
   yield
 
 
@@ -86,3 +87,31 @@ def search_documents(request: Request, payload: SearchRequest) -> SearchResponse
   )
 
   return SearchResponse(query=payload.query, count=len(hits), results=hits)
+
+
+@app.post("/api/ask", response_model=AskResponse)
+def ask_documents(request: Request, payload: AskRequest) -> AskResponse:
+  rag: RAGService = request.app.state.rag
+  llm: LLMService = request.app.state.llm
+
+  hits = rag.search(
+    query=payload.query,
+    top_k=payload.top_k,
+    document_id=payload.document_id
+  )
+
+  try:
+    answer, used_model = llm.generate_answer(
+      query=payload.query,
+      hits=hits,
+      model=payload.model
+    )
+  except Exception as exc:
+    raise HTTPException(status_code=502, detail=f"LLM hatası: {exc}") from exc
+
+  return AskResponse(
+    query=payload.query,
+    answer=answer,
+    model=used_model,
+    sources=hits
+  )

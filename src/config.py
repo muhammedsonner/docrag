@@ -23,6 +23,12 @@ class Settings(BaseSettings):
   chunk_size: int = 512
   top_k: int = 5
 
+  # LLM ayarları (OpenAI-uyumlu: Gemini API, Ollama, LM Studio, OpenAI vb.)
+  llm_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
+  llm_api_key: str = ""
+  llm_model: str = "gemma-4-31b-it"
+  llm_temperature: float = 0.2
+
   @property
   def database_url(self) -> str:
     """psycopg için güvenli bağlantı adresi üretir"""

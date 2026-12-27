@@ -48,3 +48,17 @@ class SearchResponse(BaseModel):
   query: str
   count: int
   results: list[SearchHit]
+
+
+class AskRequest(BaseModel):
+  query: str = Field(..., min_length=1, description="Kullanıcı sorusu")
+  top_k: int | None = Field(default=None, ge=1)
+  document_id: int | None = Field(default=None, ge=1)
+  model: str | None = Field(default=None, description="Varsayılan LLM modelini istek bazında geçersiz kıl")
+
+
+class AskResponse(BaseModel):
+  query: str
+  answer: str
+  model: str
+  sources: list[SearchHit]
