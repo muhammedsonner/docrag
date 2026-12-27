@@ -1,0 +1,95 @@
+"""Belge  yükleme (ingest) ve pgvector tabanlı anlamsal arama servisi."""
+
+from __future__ import annotations
+
+import hashlib
+from pathlib import Path
+from typing import Any
+
+from src.chunkers import chunk_recursive, load_tokenizer
+from src.config import settings
+from src.db import get_document_by_hash, insert_document_with_chunks, search_similar_chunks
+from src.embeddings import Embedder
+from src.parsers import parse_docx
+
+
+def compute_file_hash(path: Path) -> str:
+  """Dosya içeriğinin SHA-256 özetini hesaplar."""
+  
+  hasher = hashlib.sha256()
+
+  with path.open("rb") as f:
+    for block in iter(lambda: f.read(65536), b""):
+      hasher.update(block)
+  
+  return hasher.hexdigest()
+
+
+class RAGService:
+  """DOCX ingest ve pgvector retrieval akşını yöneten ana servis."""
+  
+  def __init__(self) -> None:
+    self.tokenizer = load_tokenizer(model_name = settings.embedding_model)
+    self.embedder = Embedder(
+        model_name=settings.embedding_model,
+        max_seq_length=settings.chunk_size,
+        truncate_dim=settings.embedding_dim if settings.embedding_dim < 768 else None
+    )
+
+  def ingest_docx(self, file_path: str | Path, title: str | None = None) -> dict[str, Any]:
+    """DOCX dosyasını ayrıştırır, parçalar, embed eder ve PostgreSQL'e kaydeder."""
+    
+    path = Path(file_path)
+    if not path.exists():
+      raise FileNotFoundError(f"Dosya bulunamadı: {path}")
+
+    file_hash = compute_file_hash(path)
+    existing = get_document_by_hash(file_hash)
+    
+    if existing is not None:
+      return {
+        "document_id": existing['id'],
+        "filename": existing['filename'],
+        "title": existing['title'],
+        "chunk_count": existing['chunk_count'],
+        "already_exists": True
+      }
+
+    doc_title = title.strip() if title else path.stem.replace("_", " ")
+    blocks = parse_docx(path)
+    chunks = chunk_recursive(
+      blocks,
+      chunk_size=settings.chunk_size,
+      tokenizer=self.tokenizer
+    )
+
+    if not chunks:
+      raise ValueError(f"Belgeden çıkarılabilir metin bulunamadı: {path.name}")
+
+    # E5_doc stratejisi: embed metnine kısa belge etiketi ekle, orijinal text temiz kalsın
+    embed_texts = [f"Belge: {doc_title}\n\n{c['text']}" for c in chunks]
+    embeddings = self.embedder.embed_documents(embed_texts, batch_size=8)
+
+    doc_id = insert_document_with_chunks(
+      filename=path.name,
+      title=doc_title,
+      file_hash=file_hash,
+      chunks=chunks,
+      embeddings=embeddings
+    )
+
+    return {
+      "document_id": doc_id,
+      "filename": path.name,
+      "title": doc_title,
+      "chunk_count": len(chunks),
+      "already_exists": False
+    }
+
+  def search(self, query: str, top_k: int | None = None, document_id: int | None = None) -> list[dict[str, Any]]:
+    """Kullanıcı sorusunu embed edip pgvector'dan en yakın chunk'ları getirir."""
+
+    k = top_k if top_k is not None else settings.top_k
+    query_emb = self.embedder.embed_queries([query])[0]
+
+    return search_similar_chunks(query_embedding=query_emb, top_k=k, document_id=document_id)
