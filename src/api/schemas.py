@@ -22,7 +22,7 @@ class IngestResponse(BaseModel):
   document_id: int
   filename: str
   title: str
-  chunk_count: str
+  chunk_count: int
   already_exists: bool
 
 
@@ -52,13 +52,15 @@ class SearchResponse(BaseModel):
 
 class AskRequest(BaseModel):
   query: str = Field(..., min_length=1, description="Kullanıcı sorusu")
-  top_k: int | None = Field(default=None, ge=1)
+  top_k: int | None = Field(default=None, ge=1, le=20)
   document_id: int | None = Field(default=None, ge=1)
+  provider: str | None = Field(default=None, description="Sağlayıcı seçimi: gemini, groq, openrouter, ollama")
   model: str | None = Field(default=None, description="Varsayılan LLM modelini istek bazında geçersiz kıl")
 
 
 class AskResponse(BaseModel):
   query: str
   answer: str
+  provider: str
   model: str
   sources: list[SearchHit]

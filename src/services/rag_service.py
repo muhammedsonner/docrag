@@ -10,7 +10,7 @@ from src.chunkers import chunk_recursive, load_tokenizer
 from src.config import settings
 from src.db import get_document_by_hash, insert_document_with_chunks, search_similar_chunks
 from src.embeddings import Embedder
-from src.parsers import parse_docx
+from src.parsers import parse_document
 
 
 def compute_file_hash(path: Path) -> str:
@@ -26,7 +26,7 @@ def compute_file_hash(path: Path) -> str:
 
 
 class RAGService:
-  """DOCX ingest ve pgvector retrieval akşını yöneten ana servis."""
+  """DOCX/PDF ingest ve pgvector retrieval akşını yöneten ana servis."""
   
   def __init__(self) -> None:
     self.tokenizer = load_tokenizer(model_name = settings.embedding_model)
@@ -36,7 +36,7 @@ class RAGService:
         truncate_dim=settings.embedding_dim if settings.embedding_dim < 768 else None
     )
 
-  def ingest_docx(self, file_path: str | Path, title: str | None = None) -> dict[str, Any]:
+  def ingest_document(self, file_path: str | Path, title: str | None = None) -> dict[str, Any]:
     """DOCX dosyasını ayrıştırır, parçalar, embed eder ve PostgreSQL'e kaydeder."""
     
     path = Path(file_path)
@@ -56,7 +56,7 @@ class RAGService:
       }
 
     doc_title = title.strip() if title else path.stem.replace("_", " ")
-    blocks = parse_docx(path)
+    blocks = parse_document(path)
     chunks = chunk_recursive(
       blocks,
       chunk_size=settings.chunk_size,
