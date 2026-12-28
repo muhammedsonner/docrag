@@ -95,6 +95,7 @@ def search_documents(request: Request, payload: SearchRequest) -> SearchResponse
         query=payload.query,
         top_k=payload.top_k,
         document_id=payload.document_id,
+        mode=payload.search_mode
     )
     return SearchResponse(query=payload.query, count=len(hits), results=hits)
 
@@ -108,6 +109,7 @@ def ask_documents(request: Request, payload: AskRequest) -> AskResponse:
         query=payload.query,
         top_k=payload.top_k,
         document_id=payload.document_id,
+        mode=payload.search_mode
     )
 
     try:

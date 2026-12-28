@@ -21,6 +21,7 @@ def _clean_inline_markdown(text: str) -> str:
   text = re.sub(r"`(.+?)`", r"\1", text)
   text = re.sub(r"[ \t]{2,}", " " ,text)
   text = re.sub(r"(?<!\w)_(.+?)_(?!\w)", r"\1", text)
+  text = re.sub(r"<br\s*/?>", " ", text, flags=re.IGNORECASE)
 
   return text.strip()
 

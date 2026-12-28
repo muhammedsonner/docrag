@@ -32,10 +32,22 @@ def init_db() -> None:
     embedding vector({dim}) NOT NULL
   );
 
+
   CREATE INDEX IF NOT EXISTS idx_chunks_document_id ON chunks (document_id);
 
+
   CREATE INDEX IF NOT EXISTS idx_chunks_embedding_hnsw ON chunks USING hnsw (embedding vector_cosine_ops);
-  
+
+
+  ALTER TABLE chunks
+      ADD COLUMN IF NOT EXISTS search_tsv tsvector
+      GENERATED ALWAYS AS (to_tsvector('turkish', coalesce(text, ''))) STORED;
+
+
+  CREATE INDEX IF NOT EXISTS idx_chunks_search_tsv
+      ON chunks USING gin (search_tsv);
+
+
   """
 
   with get_connection() as conn:

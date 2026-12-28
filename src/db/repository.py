@@ -144,3 +144,95 @@ def search_similar_chunks(query_embedding: np.ndarray, top_k: int = 5, document_
     with conn.cursor() as cur:
       cur.execute(sql, params)
       return cur.fetchall()
+
+
+def search_hybrid_chunks(
+  query_text: str,
+  query_embedding: np.ndarray,
+  top_k: int = 5,
+  document_id: int | None = None,
+  candidate_k: int = 20,
+  rrf_k: int = 60,
+  vec_weight: float = 0.7,
+  fts_weight: float = 0.3,
+) -> list[dict[str, Any]]:
+  """pgvector (anlamsal) + PostgreSQL tsvector (kelime) sonuçlarını ağırlıklı RRF ile birleştirir."""
+
+  q_vec = np.asarray(query_embedding, dtype=np.float32)
+
+  doc_filter = "AND c.document_id = %(document_id)s" if document_id is not None else ""
+
+  sql = f"""
+      WITH ts_q AS (
+          SELECT NULLIF (
+              replace(plainto_tsquery('turkish', %(query_text)s)::text, ' & ', ' | ' ), ''
+          )::tsquery AS q
+      ),
+
+      vec_ranked AS (
+        SELECT
+            c.id,
+            1 - (c.embedding <=> %(q_vec)s) AS similarity,
+            ROW_NUMBER() OVER(ORDER BY c.embedding <=> %(q_vec)s) AS vec_rank
+        FROM chunks c
+        WHERE TRUE {doc_filter}
+        ORDER BY c.embedding <=> %(q_vec)s
+        LIMIT %(candidate_k)s
+      ),
+
+      fts_ranked AS (
+        SELECT
+            c.id,
+            ts_rank_cd(c.search_tsv, ts_q.q) AS fts_score,
+            ROW_NUMBER() OVER(ORDER BY ts_rank_cd(c.search_tsv, ts_q.q) DESC) AS fts_rank
+        FROM chunks c, ts_q
+        WHERE ts_q.q IS NOT NULL AND c.search_tsv @@ ts_q.q {doc_filter}
+        ORDER BY fts_score DESC
+        LIMIT %(candidate_k)s
+      ),
+
+      combined AS (
+          SELECT
+              COALESCE(v.id, f.id) AS id,
+              COALESCE(v.similarity, 1 - (c.embedding <=> %(q_vec)s) ) AS similarity,
+              COALESCE(%(vec_weight)s / (%(rrf_k)s + v.vec_rank), 0.0) + COALESCE(%(fts_weight)s / (%(rrf_k)s + f.fts_rank), 0.0) AS rrf_score
+          FROM vec_ranked v
+          FULL OUTER JOIN fts_ranked F ON v.id = f.id
+          JOIN chunks c ON c.id = COALESCE(v.id, f.id)
+      )
+
+      SELECT 
+          c.id,
+          c.document_id,
+          d.filename,
+          d.title AS document_title,
+          c.chunk_index,
+          c.section_path,
+          c.text,
+          c.token_count,
+          combined.similarity,
+          combined.rrf_score
+      FROM combined
+      JOIN chunks c ON c.id = combined.id
+      JOIN documents d ON d.id = c.document_id
+      ORDER BY combined.rrf_score DESC, combined.similarity DESC
+      LIMIT %(top_k)s
+  """
+
+  params: dict[str, Any] = {
+    "query_text": query_text,
+    "q_vec": q_vec,
+    "candidate_k": max(candidate_k, top_k),
+    "rrf_k": rrf_k,
+    "vec_weight": vec_weight,
+    "fts_weight": fts_weight,
+    "top_k": top_k
+  }
+
+  if document_id is not None:
+    params["document_id"] = document_id
+
+  with get_connection() as conn:
+    with conn.cursor() as cur:
+      cur.execute(sql, params)
+      return cur.fetchall()

@@ -159,4 +159,6 @@ class LLMService:
                 errors.append(f"{cand_provider}:{cand_model} -> {exc}")
                 continue
 
+        if len(candidates) == 1:
+            raise RuntimeError(f"LLM çağrısı başarısız oldu: {errors[0]}")
         raise RuntimeError("Tüm LLM modelleri başarısız oldu: " + " | ".join(errors))

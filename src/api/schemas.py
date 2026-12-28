@@ -2,6 +2,7 @@
 
 from datetime import datetime
 from pydantic import BaseModel, Field
+from typing import Literal
 
 
 class HealthResponse(BaseModel):
@@ -28,8 +29,9 @@ class IngestResponse(BaseModel):
 
 class SearchRequest(BaseModel):
   query: str = Field(..., min_length=1, description="Kullanıcı sorusu")
-  top_k: int | None = Field(default=None, ge=1, le=20, description="Dönecek chunk sayısı")
-  document_id: int | None = Field(default=None, ge=1, description="Belirli bir belgeye filtrele")
+  top_k: int | None = Field(default=None, ge=1, le=20, examples=[5], description="Dönecek chunk sayısı")
+  document_id: int | None = Field(default=None, ge=1, examples=[None], description="Belirli bir belgeye filtrele")
+  search_mode: Literal["hybrid", "vector"] = Field(default="hybrid", description="Arama modu: hybrid veya vector")
 
 
 class SearchHit(BaseModel):
@@ -42,6 +44,7 @@ class SearchHit(BaseModel):
   text: str
   token_count: int
   similarity: float
+  rrf_score: float | None = None
 
 
 class SearchResponse(BaseModel):
@@ -52,10 +55,11 @@ class SearchResponse(BaseModel):
 
 class AskRequest(BaseModel):
   query: str = Field(..., min_length=1, description="Kullanıcı sorusu")
-  top_k: int | None = Field(default=None, ge=1, le=20)
-  document_id: int | None = Field(default=None, ge=1)
-  provider: str | None = Field(default=None, description="Sağlayıcı seçimi: gemini, groq, openrouter, ollama")
-  model: str | None = Field(default=None, description="Varsayılan LLM modelini istek bazında geçersiz kıl")
+  top_k: int | None = Field(default=None, ge=1, le=20, examples=[5])
+  document_id: int | None = Field(default=None, ge=1, examples=[None])
+  provider: str | None = Field(default=None, examples=[None], description="Sağlayıcı seçimi: gemini, groq, openrouter, ollama")
+  model: str | None = Field(default=None, examples=[None], description="Varsayılan LLM modelini istek bazında geçersiz kıl")
+  search_mode: Literal["hybrid", "vector"] = Field(default="hybrid", description="Arama modu: hybrid veya vector")
 
 
 class AskResponse(BaseModel):

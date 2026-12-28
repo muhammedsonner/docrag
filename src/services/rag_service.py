@@ -8,7 +8,7 @@ from typing import Any
 
 from src.chunkers import chunk_recursive, load_tokenizer
 from src.config import settings
-from src.db import get_document_by_hash, insert_document_with_chunks, search_similar_chunks
+from src.db import get_document_by_hash, insert_document_with_chunks, search_similar_chunks, search_hybrid_chunks
 from src.embeddings import Embedder
 from src.parsers import parse_document
 
@@ -86,10 +86,22 @@ class RAGService:
       "already_exists": False
     }
 
-  def search(self, query: str, top_k: int | None = None, document_id: int | None = None) -> list[dict[str, Any]]:
-    """Kullanıcı sorusunu embed edip pgvector'dan en yakın chunk'ları getirir."""
+  def search(self, query: str, top_k: int | None = None, document_id: int | None = None, mode: str = "hybrid") -> list[dict[str, Any]]:
+    """Kullanıcı sorusunu hybrid (vektör + FTS + RRF) veya yalnızca vektör ile arar."""
 
     k = top_k if top_k is not None else settings.top_k
     query_emb = self.embedder.embed_queries([query])[0]
 
-    return search_similar_chunks(query_embedding=query_emb, top_k=k, document_id=document_id)
+    if mode == "vector":
+      return search_similar_chunks(
+        query_embedding=query_emb,
+        top_k=k,
+        document_id=document_id
+      )
+
+    return search_hybrid_chunks(
+      query_text=query,
+      query_embedding=query_emb, 
+      top_k=k, 
+      document_id=document_id
+    )
