@@ -7,7 +7,7 @@ import tempfile
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 
-from src.api.schemas import (
+from backend.api.schemas import (
     AskRequest,
     AskResponse,
     DocumentOut,
@@ -16,10 +16,10 @@ from src.api.schemas import (
     SearchRequest,
     SearchResponse,
 )
-from src.config import settings
-from src.db import delete_document, init_db, list_documents
-from src.parsers import SUPPORTED_EXTENSIONS
-from src.services import LLMService, RAGService
+from backend.config import settings
+from backend.db import delete_document, init_db, list_documents
+from backend.parsers import SUPPORTED_EXTENSIONS
+from backend.services import LLMService, RAGService
 
 
 @asynccontextmanager

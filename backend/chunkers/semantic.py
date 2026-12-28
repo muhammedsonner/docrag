@@ -9,7 +9,7 @@ import numpy as np
 from sentence_transformers import SentenceTransformer
 from transformers import PreTrainedTokenizerBase
 
-from src.embeddings import load_embedding_model
+from backend.embeddings import load_embedding_model
 
 from .fixed_size import chunk_fixed_size, load_tokenizer
 

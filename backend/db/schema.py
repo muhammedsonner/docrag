@@ -1,7 +1,7 @@
 """docrag veritabanı tablolarını ve pgvector indekslerini oluşturur."""
 
-from src.config import settings
-from src.db.connection import get_connection
+from backend.config import settings
+from backend.db.connection import get_connection
 
 
 def init_db() -> None:

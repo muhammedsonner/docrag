@@ -7,7 +7,7 @@ from typing import Any
 
 from openai import APIConnectionError, APIStatusError, APITimeoutError, BadRequestError, OpenAI
 
-from src.config import settings
+from backend.config import settings
 
 SYSTEM_PROMPT = """Sen yalnızca verilen belge parçalarına dayanarak soruları yanıtlayan bir asistansın.
 

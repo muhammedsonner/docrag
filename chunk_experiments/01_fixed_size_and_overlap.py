@@ -15,8 +15,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from src.chunkers import chunk_fixed_size, load_tokenizer
-from src.parsers import blocks_to_text, parse_docx
+from backend.chunkers import chunk_fixed_size, load_tokenizer
+from backend.parsers import blocks_to_text, parse_docx
 
 
 CONFIGS = [

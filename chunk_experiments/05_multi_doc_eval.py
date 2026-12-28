@@ -15,10 +15,10 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from src.chunkers import chunk_recursive, contextualize_chunks, load_tokenizer
-from src.embeddings import Embedder
-from src.parsers import parse_docx
-from src.retrieval import is_chunk_relevant
+from backend.chunkers import chunk_recursive, contextualize_chunks, load_tokenizer
+from backend.embeddings import Embedder
+from backend.parsers import parse_docx
+from backend.retrieval import is_chunk_relevant
 
 
 DEFAULT_CONFIG = Path("data/eval_questions_multi.json")

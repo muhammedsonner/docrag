@@ -6,11 +6,11 @@ import hashlib
 from pathlib import Path
 from typing import Any
 
-from src.chunkers import chunk_recursive, load_tokenizer
-from src.config import settings
-from src.db import get_document_by_hash, insert_document_with_chunks, search_similar_chunks, search_hybrid_chunks
-from src.embeddings import Embedder
-from src.parsers import parse_document
+from backend.chunkers import chunk_recursive, load_tokenizer
+from backend.config import settings
+from backend.db import get_document_by_hash, insert_document_with_chunks, search_similar_chunks, search_hybrid_chunks
+from backend.embeddings import Embedder
+from backend.parsers import parse_document
 
 
 def compute_file_hash(path: Path) -> str:

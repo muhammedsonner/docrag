@@ -7,7 +7,7 @@ import psycopg
 from pgvector.psycopg import register_vector
 from psycopg.rows import dict_row
 
-from src.config import settings
+from backend.config import settings
 
 
 @contextmanager

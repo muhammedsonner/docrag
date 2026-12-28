@@ -8,7 +8,7 @@ from typing import Any
 import numpy as np
 from psycopg.types.json import Jsonb
 
-from src.db.connection import get_connection
+from backend.db.connection import get_connection
 
 
 _TR_QUERY_STOPWORDS = {

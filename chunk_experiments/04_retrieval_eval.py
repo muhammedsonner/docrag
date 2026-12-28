@@ -15,16 +15,16 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from src.chunkers import (
+from backend.chunkers import (
     chunk_fixed_size,
     chunk_recursive,
     chunk_semantic,
     contextualize_chunks,
     load_tokenizer,
 )
-from src.embeddings import Embedder
-from src.parsers import blocks_to_text, parse_docx
-from src.retrieval import evaluate_retrieval
+from backend.embeddings import Embedder
+from backend.parsers import blocks_to_text, parse_docx
+from backend.retrieval import evaluate_retrieval
 
 
 SUMMARY_CSV = Path(__file__).parent / "results" / "retrieval_eval_summary.csv"
