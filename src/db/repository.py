@@ -2,12 +2,32 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import numpy as np
 from psycopg.types.json import Jsonb
 
 from src.db.connection import get_connection
+
+
+_TR_QUERY_STOPWORDS = {
+  "kim", "kimler", "kime", "kimi", "kimin", "kimde", "kimden", "kimdir", "kimlere",
+  "hangi", "hangisi", "hangileri",
+  "ne", "nedir", "neler", "nelerdir", "neyi", "neye", "nerede", "nereden", "nereye",
+  "nasıl", "neden", "niçin", "niye", "kaç", "kaçıncı", "kadar",
+  "mi", "mı", "mu", "mü", "midir", "mıdır", "mudur", "müdür",
+  "bu", "şu", "o", "bir", "ve", "ile", "için", "de", "da", "ki", "ya", "veya",
+  "var", "vardır", "yok", "olan", "olarak", "göre", "dair", "ilgili", "hakkında",
+  "düşüyor", "düşen", "yer", "alan", "alıyor",
+}
+
+
+def _clean_fts_query(query_text: str) -> str:
+  """FTS sorgusundan gürültü yaratan Türkçe soru zamirlerini ve dolgu kelimeleri çıkarır."""
+  tokens = re.findall(r"\w+", query_text.lower())
+  kept = [t for t in tokens if len(t) >= 2 and t not in _TR_QUERY_STOPWORDS]
+  return " ".join(kept)
 
 
 def get_document_by_hash(file_hash: str) -> dict[str, Any] | None:
@@ -152,52 +172,70 @@ def search_hybrid_chunks(
   top_k: int = 5,
   document_id: int | None = None,
   candidate_k: int = 20,
-  rrf_k: int = 60,
-  vec_weight: float = 0.7,
-  fts_weight: float = 0.3,
+  rrf_k: int = 20,
+  vec_weight: float = 0.75,
+  fts_weight: float = 0.25,
 ) -> list[dict[str, Any]]:
-  """pgvector (anlamsal) + PostgreSQL tsvector (kelime) sonuçlarını ağırlıklı RRF ile birleştirir."""
+  """pgvector (anlamsal) + PostgreSQL tsvector (kelime) sonuçlarını taban cezalı ağırlıklı RRF ile birleştirir."""
 
   q_vec = np.asarray(query_embedding, dtype=np.float32)
+  fts_query = _clean_fts_query(query_text)
+  cand_k = max(candidate_k, top_k)
+  missing_rank = cand_k + 1
 
   doc_filter = "AND c.document_id = %(document_id)s" if document_id is not None else ""
 
   sql = f"""
       WITH ts_q AS (
-          SELECT NULLIF (
-              replace(plainto_tsquery('turkish', %(query_text)s)::text, ' & ', ' | ' ), ''
-          )::tsquery AS q
+          SELECT CASE
+              WHEN %(fts_query)s = '' THEN NULL::tsquery
+              ELSE NULLIF(
+                  replace(plainto_tsquery('turkish', %(fts_query)s)::text, ' & ', ' | '),
+                  ''
+              )::tsquery
+          END AS q
       ),
 
       vec_ranked AS (
         SELECT
             c.id,
             1 - (c.embedding <=> %(q_vec)s) AS similarity,
-            ROW_NUMBER() OVER(ORDER BY c.embedding <=> %(q_vec)s) AS vec_rank
+            ROW_NUMBER() OVER(ORDER BY c.embedding <=> %(q_vec)s, c.id ASC) AS vec_rank
         FROM chunks c
         WHERE TRUE {doc_filter}
-        ORDER BY c.embedding <=> %(q_vec)s
+        ORDER BY c.embedding <=> %(q_vec)s, c.id ASC
         LIMIT %(candidate_k)s
+      ),
+
+      fts_matches AS (
+        SELECT
+            c.id,
+            ts_rank_cd(c.search_tsv, ts_q.q) AS fts_score
+        FROM chunks c, ts_q
+        WHERE ts_q.q IS NOT NULL AND c.search_tsv @@ ts_q.q {doc_filter}
       ),
 
       fts_ranked AS (
         SELECT
-            c.id,
-            ts_rank_cd(c.search_tsv, ts_q.q) AS fts_score,
-            ROW_NUMBER() OVER(ORDER BY ts_rank_cd(c.search_tsv, ts_q.q) DESC) AS fts_rank
-        FROM chunks c, ts_q
-        WHERE ts_q.q IS NOT NULL AND c.search_tsv @@ ts_q.q {doc_filter}
-        ORDER BY fts_score DESC
+            id,
+            fts_score,
+            ROW_NUMBER() OVER(ORDER BY fts_score DESC, id ASC) AS fts_rank
+        FROM fts_matches
+        ORDER BY fts_score DESC, id ASC
         LIMIT %(candidate_k)s
       ),
 
       combined AS (
           SELECT
               COALESCE(v.id, f.id) AS id,
-              COALESCE(v.similarity, 1 - (c.embedding <=> %(q_vec)s) ) AS similarity,
-              COALESCE(%(vec_weight)s / (%(rrf_k)s + v.vec_rank), 0.0) + COALESCE(%(fts_weight)s / (%(rrf_k)s + f.fts_rank), 0.0) AS rrf_score
+              COALESCE(v.similarity, 1 - (c.embedding <=> %(q_vec)s)) AS similarity,
+              (%(vec_weight)s / (%(rrf_k)s + COALESCE(v.vec_rank, %(missing_rank)s)))
+              + CASE
+                  WHEN (SELECT q FROM ts_q) IS NULL THEN 0.0
+                  ELSE (%(fts_weight)s / (%(rrf_k)s + COALESCE(f.fts_rank, %(missing_rank)s)))
+                END AS rrf_score
           FROM vec_ranked v
-          FULL OUTER JOIN fts_ranked F ON v.id = f.id
+          FULL OUTER JOIN fts_ranked f ON v.id = f.id
           JOIN chunks c ON c.id = COALESCE(v.id, f.id)
       )
 
@@ -220,13 +258,14 @@ def search_hybrid_chunks(
   """
 
   params: dict[str, Any] = {
-    "query_text": query_text,
+    "fts_query": fts_query,
     "q_vec": q_vec,
-    "candidate_k": max(candidate_k, top_k),
+    "candidate_k": cand_k,
+    "missing_rank": missing_rank,
     "rrf_k": rrf_k,
     "vec_weight": vec_weight,
     "fts_weight": fts_weight,
-    "top_k": top_k
+    "top_k": top_k,
   }
 
   if document_id is not None:

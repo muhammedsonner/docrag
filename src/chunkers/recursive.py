@@ -216,29 +216,51 @@ def chunk_recursive(
             buf_section = list(bsection)
             continue
 
-        # Başlıkla birlikte sığmadıysa başlığı kapat ve bloğu tek başına dene
-        if buf_texts:
+        # Başlıkla birlikte sığmadı: tamponda yalnızca başlık(lar) varsa yetim başlık bırakma
+        heading_prefix = ""
+        heading_types: list[str] = []
+        if buf_texts and all(t == "heading" for t in buf_types):
+            candidate_prefix = "\n\n".join(buf_texts).strip()
+            if _count_tokens(candidate_prefix, tok) < chunk_size // 2:
+                heading_prefix = candidate_prefix
+                heading_types = list(buf_types)
+                buf_texts = []
+                buf_types = []
+                buf_section = []
+            else:
+                flush()
+        elif buf_texts:
             flush()
 
-        if _count_tokens(btext, tok) <= chunk_size:
+        if not heading_prefix and _count_tokens(btext, tok) <= chunk_size:
             buf_texts = [btext]
             buf_types = [btype]
             buf_section = list(bsection)
         else:
-            # Blok tek başına chunk_size'ı aşıyor -> alt parçalara böl
-            if btype == "table":
-                sub_texts = _split_oversized_table(block, chunk_size, tok)
-            else:
-                sub_texts = _split_oversized_text(btext, chunk_size, tok)
+            # Blok tek başına (veya önündeki başlıkla) chunk_size'ı aşıyor -> alt parçalara böl
+            prefix_tokens = _count_tokens(heading_prefix, tok) if heading_prefix else 0
+            effective_size = max(64, chunk_size - prefix_tokens)
 
-            for sub in sub_texts:
+            if btype == "table":
+                sub_texts = _split_oversized_table(block, effective_size, tok)
+            else:
+                sub_texts = _split_oversized_text(btext, effective_size, tok)
+
+            for idx_sub, sub in enumerate(sub_texts):
+                if idx_sub == 0 and heading_prefix:
+                    merged_sub = f"{heading_prefix}\n\n{sub}"
+                    merged_types = heading_types + [btype]
+                else:
+                    merged_sub = sub
+                    merged_types = [btype]
+
                 chunks.append(
                     {
                         "chunk_id": len(chunks),
-                        "text": sub,
-                        "token_count": _count_tokens(sub, tok),
+                        "text": merged_sub,
+                        "token_count": _count_tokens(merged_sub, tok),
                         "section_path": list(bsection),
-                        "block_types": [btype],
+                        "block_types": merged_types,
                     }
                 )
 
