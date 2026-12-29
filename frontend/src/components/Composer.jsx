@@ -33,7 +33,7 @@ export default function Composer({
         <textarea
           rows={2}
           value={value}
-          onChange={(e) => onchange(e.target.value)}
+          onChange={(e) => onChange(e.target.value)}
           onKeyDown={handleKeyDown}
           disabled={disabled}
           placeholder="Belgeler hakkında bir soru sor..."
@@ -65,7 +65,7 @@ export default function Composer({
               disabled={disabled}
               aria-label="LLM sağlayıcısı"
               className="text-[12px] px-2 py-1 rounded-md bg-transparent text-ink-soft
-              hover:bg-sidebar otline-none cursor-pointer transition-colors disabled:opacity-50"
+              hover:bg-sidebar outline-none cursor-pointer transition-colors disabled:opacity-50"
             >
               <option value="">Otomatik model</option>
               <option value="gemini">Gemini</option>

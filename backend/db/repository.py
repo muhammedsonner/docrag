@@ -45,15 +45,23 @@ def get_document_by_hash(file_hash: str) -> dict[str, Any] | None:
       return cur.fetchone()
 
 
-def insert_document_with_chunks(filename: str, title: str, file_hash: str, chunks: list[dict[str, Any]],embeddings: np.ndarray) -> int:
+def insert_document_with_chunks(
+      filename: str, 
+      title: str, 
+      file_hash: str, 
+      chunks: list[dict[str, Any]], 
+      embeddings: np.ndarray, 
+      file_data: bytes | None = None, 
+      mime_type: str | None = None
+    ) -> int:
   """Belgeyi ve tüm chunk + embedding kayıtlarını tek transaction içinde ekler."""
 
   if len(chunks) != len(embeddings):
     raise ValueError(f"Chunk ({len(chunks)}) ve embedding({len(embeddings)}) sayıları eşleşmiyor.")
 
   doc_sql = """
-      INSERT INTO documents (filename, title, file_hash, chunk_count)
-      VALUES (%s, %s, %s, %s)
+      INSERT INTO documents (filename, title, file_hash, chunk_count, file_data, mime_type)
+      VALUES (%s, %s, %s, %s, %s, %s)
       RETURNING id
   """
 
@@ -64,7 +72,7 @@ def insert_document_with_chunks(filename: str, title: str, file_hash: str, chunk
 
   with get_connection() as conn:
     with conn.cursor() as cur:
-      cur.execute(doc_sql, (filename, title, file_hash, len(chunks)))
+      cur.execute(doc_sql, (filename, title, file_hash, len(chunks), file_data, mime_type))
       doc_id: int = cur.fetchone()['id']
 
       rows = [
@@ -87,7 +95,7 @@ def list_documents() -> list[dict[str, Any]]:
   """Veritabanındaki tüm belgeleri yeniden eskiye doğru listeler."""
   
   sql = """
-    SELECT id, filename, title, chunk_count, created_at
+    SELECT id, filename, title, chunk_count, (file_data IS NOT NULL) AS has_file, created_at
     FROM documents
     ORDER BY created_at DESC, id ASC
   """
@@ -110,6 +118,46 @@ def delete_document(document_id: int) -> bool:
     with conn.cursor() as cur:
       cur.execute(sql, (document_id,))
       return cur.rowcount > 0
+
+
+def get_document_file(document_id: int) -> dict[str, Any] | None:
+  """Belgenin orijinal dosya baytlarını ve MIME türünü döndürür."""
+
+  sql = """
+    SELECT filename, mime_type, file_data
+    FROM documents
+    WHERE id = %s AND file_data IS NOT NULL
+  """
+
+  with get_connection() as conn:
+    with conn.cursor() as cur:
+      cur.execute(sql, (document_id,))
+      return cur.fetchone()
+
+
+def get_document_chunks(document_id: int) -> list[dict[str, Any]]:
+  """Belgeye ait tüm chunk'ları okuma sırasına göre döndürür."""
+
+  sql = """
+    SELECT 
+        c.id, 
+        c.document_id, 
+        d.filename, 
+        d.title AS document_title, 
+        c.chunk_index, 
+        c.section_path, 
+        c.text, 
+        c.token_count
+    FROM chunks c
+    JOIN documents d ON d.id = c.document_id
+    WHERE c.document_id = %s
+    ORDER BY c.chunk_index ASC  
+  """
+
+  with get_connection() as conn:
+    with conn.cursor() as cur:
+      cur.execute(sql, (document_id,))
+      return cur.fetchall()
 
 
 def search_similar_chunks(query_embedding: np.ndarray, top_k: int = 5, document_id: int | None = None,) -> list[dict[str, Any]]:

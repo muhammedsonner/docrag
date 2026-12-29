@@ -6,6 +6,8 @@ import hashlib
 from pathlib import Path
 from typing import Any
 
+import mimetypes
+
 from backend.chunkers import chunk_recursive, load_tokenizer
 from backend.config import settings
 from backend.db import get_document_by_hash, insert_document_with_chunks, search_similar_chunks, search_hybrid_chunks
@@ -70,12 +72,23 @@ class RAGService:
     embed_texts = [f"Belge: {doc_title}\n\n{c['text']}" for c in chunks]
     embeddings = self.embedder.embed_documents(embed_texts, batch_size=8)
 
+    file_data = path.read_bytes()
+    
+    if path.suffix.lower() == ".pdf":
+      mime_type = "application/pdf"
+    elif path.suffix.lower() == ".docx":
+      mime_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    else:
+      mime_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+
     doc_id = insert_document_with_chunks(
       filename=path.name,
       title=doc_title,
       file_hash=file_hash,
       chunks=chunks,
-      embeddings=embeddings
+      embeddings=embeddings,
+      file_data=file_data,
+      mime_type=mime_type
     )
 
     return {

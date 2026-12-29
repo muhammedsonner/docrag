@@ -1,10 +1,10 @@
 import { useEffect, useRef } from "react";
-import { BottleWineIcon, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import AssistantMessage from "./AssistantMessage";
 
 const STARTER_PROMPTS = [
   'Bu belgenin temel amacı nedir?',
-  'Öne çıkan karaları veya bulguları özetler misin?',
+  'Öne çıkan kararları veya bulguları özetler misin?',
   'Görev dağılımı veya sorumlular kimler?'
 ]
 
@@ -21,7 +21,7 @@ export default function MessageList({
   const bottomRef = useRef(null)
 
   useEffect(() => {
-    bottomRef.curren?.scrollIntoView({ behavior: 'smooth' })
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages.length, loading, error])
 
   if (messages.length == 0 && !loading && !error) {
@@ -95,7 +95,7 @@ export default function MessageList({
         )}
 
         {error && (
-          <div className="flex items-center gap-2 text-[13px] text-danger leading-relaxed">
+          <div className="flex items-center gap-2 text-[13px] text-danger leading-relaxed rounded-xl bg-danger-soft px-4 py-3">
             {error}
           </div>
         )}

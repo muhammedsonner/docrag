@@ -16,7 +16,19 @@ class DocumentOut(BaseModel):
   filename: str
   title: str
   chunk_count: int
+  has_file: bool = False
   created_at: datetime
+
+
+class ChunkOut(BaseModel):
+  id: int
+  document_id: int
+  filename: str
+  document_title: str
+  chunk_index: int
+  section_path: list[str]
+  text: str
+  token_count: int
 
 
 class IngestResponse(BaseModel):

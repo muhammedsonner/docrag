@@ -1,5 +1,8 @@
 """docrag FastAPI uygulaması."""
 
+from urllib.parse import quote
+from fastapi.responses import Response
+
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -11,13 +14,14 @@ from backend.api.schemas import (
     AskRequest,
     AskResponse,
     DocumentOut,
+    ChunkOut,
     HealthResponse,
     IngestResponse,
     SearchRequest,
     SearchResponse,
 )
 from backend.config import settings
-from backend.db import delete_document, init_db, list_documents
+from backend.db import delete_document, init_db, list_documents, get_document_chunks, get_document_file
 from backend.parsers import SUPPORTED_EXTENSIONS
 from backend.services import LLMService, RAGService
 
@@ -86,6 +90,33 @@ def remove_document(document_id: int) -> dict[str, bool | int]:
     if not deleted:
         raise HTTPException(status_code=404, detail=f"Belge bulunamadı: id={document_id}")
     return {"deleted": True, "document_id": document_id}
+
+
+@app.get("/api/documents/{document_id}/file")
+def download_document_file(document_id: int, download: bool = False) -> Response:
+    record = get_document_file(document_id)
+
+    if record is None:
+        raise HTTPException(status_code=404, detail=f"Bu belge için saklanmış orijinal dosya bulunamadı: id={document_id}")
+
+    disposition = "attachment" if download else "inline"
+    encoded_name = quote(record["filename"])
+
+    return Response(
+        content=bytes(record["file_data"]),
+        media_type=record["mime_type"] or "application/octet-stream",
+        headers={"Content-Disposition": f"{disposition}; filename*=UTF-8''{encoded_name}"}
+    )
+
+@app.get("/api/documents/{document_id}/chunks", response_model=list[ChunkOut])
+def get_doc_chunks(document_id: int) -> list[ChunkOut]:
+    chunks = get_document_chunks(document_id)
+
+    if not chunks:
+        raise HTTPException(status_code=404, detail=f"Belgeye ait parça bulunamadı: id={document_id}")
+    
+    return [ChunkOut(**c) for c in chunks]
+
 
 
 @app.post("/api/search", response_model=SearchResponse)

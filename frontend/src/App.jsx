@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Loader2, Paperclip, X } from "lucide-react";
 import { askDocuments, deleteDocument, getHealth, listDocuments, uploadDocument } from "./api/docrag";
 import ChatHeader from './components/ChatHeader.jsx'
 import Composer from './components/Composer.jsx'
@@ -10,7 +11,7 @@ import UploadModal from './components/UploadModal.jsx'
 export default function App() {
 
   const [documents, setDocuments] = useState([])
-  const [health, setHealth,] = useState(null)
+  const [health, setHealth] = useState(null)
   const [selectedDocId, setSelectedDocId] = useState(null)
 
   const [sidebarOpen, setSidebarOpen] = useState(true)
@@ -19,6 +20,9 @@ export default function App() {
   const [isResizing, setIsResizing] = useState(false)
 
   const [uploadOpen, setUploadOpen] = useState(false)
+  const [dropUploading, setDropUploading] = useState(null)
+  const [isDraggingFile, setIsDraggingFile] = useState(false)
+  const [notice, setNotice] = useState(null)
   const [deletingId, setDeletingId] = useState(null)
 
   const [messages, setMessages] = useState([])
@@ -28,8 +32,21 @@ export default function App() {
   const [loading, setLoading] = useState(false)
   const [chatError, setChatError] = useState(null)
   const [activeSourceKey, setActiveSourceKey] = useState(null)
+  const [viewerDocId, setViewerDocId] = useState(null)
+  const [viewerMode, setViewerMode] = useState('original')
 
   const workspaceRef = useRef(null)
+  const dragDepthRef = useRef(0)
+
+  const showNotice = (text, tone = 'info') => {
+    setNotice({ text, tone })
+  }
+
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(() => setNotice(null), 5000)
+    return () => clearTimeout(timer)
+  }, [notice])
 
 
   useEffect(() => {
@@ -67,24 +84,109 @@ export default function App() {
       document.body.style.userSelect = ''
       document.body.style.cursor = ''
       window.removeEventListener('mousemove', handleMove)
-      window.removeEventListener('mouseup', handleup)
+      window.removeEventListener('mouseup', handleUp)
     }
   }, [isResizing])
 
   const activeDoc = documents.find((d) => d.id == selectedDocId)
   const activeMessage = activeSourceKey ? messages.find((m) => m.id == activeSourceKey.msgId) : null
-  const viewerSources = activeMessage?.sources || []
+  const activeHit = activeSourceKey && activeMessage
+    ? activeMessage.sources?.[activeSourceKey.citeIndex - 1] ?? null
+    : null
+
+  const viewerDoc = documents.find((d) => d.id == viewerDocId) || activeDoc || null
+  const highlightedChunkIndex = activeHit && viewerDoc && activeHit.document_id == viewerDoc.id
+    ? activeHit.chunk_index
+    : null
 
   const refreshDocuments = async () => {
     const docs = await listDocuments()
     setDocuments(docs)
   }
 
-  const handleUpload = async (File, title) => {
-    const res = await uploadDocument(File, title)
+  const handleUpload = async (file, title = '') => {
+    const res = await uploadDocument(file, title)
     await refreshDocuments()
     setSelectedDocId(res.document_id)
+    setViewerDocId(res.document_id)
     setChatError(null)
+
+    if (res.already_exists) {
+      showNotice(`"${res.title}" zaten sistemde kayıtlı, mevcut belge seçildi.`, 'warn')
+    } else {
+      showNotice(`"${res.title}" yüklendi (${res.chunk_count} parça).`, 'info')
+    }
+    return res
+  }
+
+  const handleDragEnter = (e) => {
+    if (!e.dataTransfer?.types?.includes('Files')) return
+    e.preventDefault()
+    dragDepthRef.current += 1
+    setIsDraggingFile(true)
+  }
+
+  const handleDragOver = (e) => {
+    if (!e.dataTransfer?.types?.includes('Files')) return
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'copy'
+  }
+
+  const handleDragLeave = (e) => {
+    if (!e.dataTransfer?.types?.includes('Files')) return
+    e.preventDefault()
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1)
+    if (dragDepthRef.current === 0) {
+      setIsDraggingFile(false)
+    }
+  }
+
+  const handleDrop = async (e) => {
+    e.preventDefault()
+    dragDepthRef.current = 0
+    setIsDraggingFile(false)
+
+    if (dropUploading) return
+    const dropped = e.dataTransfer?.files?.[0]
+    if (!dropped) return
+
+    const lower = dropped.name.toLowerCase()
+    if (!lower.endsWith('.pdf') && !lower.endsWith('.docx')) {
+      showNotice('Yalnızca .pdf ve .docx dosyaları yüklenebilir.', 'error')
+      return
+    }
+
+    setUploadOpen(false)
+    setDropUploading(dropped.name)
+    try {
+      await handleUpload(dropped, '')
+    } catch (err) {
+      showNotice(err.message || 'Belge yüklenirken hata oluştu.', 'error')
+    } finally {
+      setDropUploading(null)
+    }
+  }
+
+  const handleSelectDoc = (docId) => {
+    setSelectedDocId(docId)
+
+    if (docId != null) {
+      setViewerDocId(docId)
+      setViewerMode('original')
+      setActiveSourceKey(null)
+    }
+  }
+
+  const handleSelectSource = (message, citeIndex) => {
+    const hit = message.sources?.[citeIndex - 1]
+    setActiveSourceKey({ msgId: message.id, citeIndex })
+
+    if (hit) {
+      setViewerDocId(hit.document_id)
+    }
+
+    setViewerMode('text')
+    setViewerOpen(true)
   }
 
   const handleDeleteDoc = async (doc) => {
@@ -94,9 +196,11 @@ export default function App() {
 
     try {
       await deleteDocument(doc.id)
-      setDocuments((prev) => Filter((d) => d.id != doc.id))
+      setDocuments((prev) => prev.filter((d) => d.id !== doc.id))
 
-      if (selectedDocId == doc.id) setSelectedDocId(null)
+      if (selectedDocId === doc.id) setSelectedDocId(null)
+      if (viewerDocId === doc.id) setViewerDocId(null)
+      if (activeHit?.document_id === doc.id) setActiveSourceKey(null)
     } catch (err) {
       setChatError(`Belge silinemedi: ${err.message}`)
     } finally {
@@ -143,19 +247,23 @@ export default function App() {
     }
   }
 
-  const handleSelectSource = (message, citeIndex) => {
-    setActiveSourceKey({ msgId: message.id, citeIndex })
-    setViewerOpen(true)
-  }
-
   return (
-    <div className="h-screen flex overflow-hidden bg-bg text-ink">
+    <div
+      onDragEnter={handleDragEnter}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+      className="relative h-screen flex overflow-hidden bg-bg text-ink"
+    >
       {sidebarOpen && (
         <Sidebar
           documents={documents}
           selectedDocId={selectedDocId}
-          onSelectDoc={setSelectedDocId}
-          onOpenUpload={() => setSidebarOpen(false)}
+          onSelectDoc={handleSelectDoc}
+          onOpenUpload={() => setUploadOpen(true)}
+          onDeleteDoc={handleDeleteDoc}
+          deletingId={deletingId}
+          onClose={() => setSidebarOpen(false)}
           health={health}
         />
       )}
@@ -169,6 +277,39 @@ export default function App() {
             viewerOpen={viewerOpen}
             onToggleViewer={() => setViewerOpen((v) => !v)}
           />
+
+          {(dropUploading || notice) && (
+            <div className="px-7 pb-2 shrink-0">
+              <div className="max-w-xl mx-auto">
+                {dropUploading ? (
+                  <div className="flex items-center gap-2 rounded-xl bg-accent-soft px-3.5 py-2 text-[12.5px] text-accent-ink">
+                    <Loader2 className="size-3.5 animate-spin shrink-0" />
+                    <span className="truncate">
+                      "{dropUploading}" yükleniyor ve indeksleniyor…
+                    </span>
+                  </div>
+                ) : (
+                  <div
+                    className={`flex items-center justify-between gap-3 rounded-xl px-3.5 py-2 text-[12.5px] ${
+                      notice.tone === 'error'
+                        ? 'bg-danger-soft text-danger'
+                        : 'bg-accent-soft text-accent-ink'
+                    }`}
+                  >
+                    <span>{notice.text}</span>
+                    <button
+                      type="button"
+                      onClick={() => setNotice(null)}
+                      aria-label="Bildirimi kapat"
+                      className="p-0.5 rounded hover:bg-black/5 cursor-pointer shrink-0"
+                    >
+                      <X className="size-3.5" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
 
           <MessageList
             messages={messages}
@@ -210,9 +351,12 @@ export default function App() {
 
             <DocumentViewer
               width={viewerWidth}
-              sources={viewerSources}
-              activeCiteIndex={activeSourceKey?.citeIndex ?? null}
-              onSelectCite={(citeIndex) => setActiveSourceKey((prev) => (prev ? { ...prev, citeIndex } : null))}
+              doc={viewerDoc}
+              viewMode={viewerMode}
+              onViewModeChange={setViewerMode}
+              highlightedChunkIndex={highlightedChunkIndex}
+              activeHit={activeHit}
+              isResizing={isResizing}
               onClose={() => setViewerOpen(false)}
             />
           </>
@@ -226,12 +370,18 @@ export default function App() {
 
       </div>
 
+      {isDraggingFile && (
+        <div className="pointer-events-none fixed inset-0 z-50 bg-ink/20 backdrop-blur-[2px] flex items-center justify-center p-6">
+          <div className="w-full max-w-md rounded-2xl bg-accent text-on-accent px-8 py-12 text-center shadow-[0_18px_50px_rgba(27,77,62,0.28)] border border-white/15 flex flex-col items-center gap-3">
+            <Paperclip className="size-7 opacity-90" />
+            <p className="font-display text-xl font-normal">Dosyayı buraya bırak</p>
+            <p className="text-[12.5px] opacity-80">
+              .pdf veya .docx · dosya adıyla doğrudan indekslenir
+            </p>
+          </div>
+        </div>
+      )}
+
     </div>
-  )
-
-  return (
-    <>
-
-    </>
   )
 }

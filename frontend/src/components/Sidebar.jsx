@@ -11,7 +11,6 @@ export default function Sidebar({
   health
 }) {
 
-  const totalChunks = documents.reduce((sum, doc) => sum + doc.chunk_count, 0)
   const modelLabel = health?.embedding_model?.split('/').pop() || 'EmbeddingGemma-2'
   const dimLabel = health?.embedding_dim ? `${health.embedding_dim}d` : '768d'
 

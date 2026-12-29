@@ -48,6 +48,13 @@ def init_db() -> None:
       ON chunks USING gin (search_tsv);
 
 
+  ALTER TABLE documents
+  ADD COLUMN IF NOT EXISTS file_data BYTEA;
+
+  
+  ALTER TABLE documents
+  ADD COLUMN IF NOT EXISTS mime_type TEXT;
+
   """
 
   with get_connection() as conn:

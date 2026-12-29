@@ -46,7 +46,7 @@ function renderInline(text, keyPrefix, activeCite, onCiteClick) {
                 title={`Kaynak ${num}`}
                 className={`inline-flex items-center justify-center px-1.5 min-w-4.5 h-4.5 
                   rounded text-[10px] font-mono font-medium transition-colors 
-                  cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent40
+                  cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40
                   ${isActive
                     ? 'bg-accent text-on-accent'
                     : 'bg-accent-soft text-accent-ink hover:bg-accent/20'
@@ -160,7 +160,7 @@ export default function AssistantMessage({ message, activeSourceKey, onSelectSou
               {sources.length} kaynak
             </button>
           ) : (
-            <span className="text*[12px] text-muted">Kaynak eşleşmedi</span>
+            <span className="text-[12px] text-muted">Kaynak eşleşmedi</span>
           )}
 
           <span className="text-[11px] font-mono text-muted truncate">
@@ -193,8 +193,8 @@ export default function AssistantMessage({ message, activeSourceKey, onSelectSou
                     <span className="font-medium text-ink truncate">
                       <span className="mr-1.5 text-[11px] font-mono text-accent-ink">
                         [{citeNum}]
-                        {sectionLabel}
                       </span>
+                      {sectionLabel}
                     </span>
                     <span className="text-[10.5px] font-mono text-muted tabular-nums shrink-0">
                       {src.similarity.toFixed(2)}

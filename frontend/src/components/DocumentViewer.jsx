@@ -1,27 +1,64 @@
-import { act, useEffect, useRef } from "react";
-import { FileText, PanelRightClose } from "lucide-react";
+import { useEffect, useRef, useState } from 'react'
+import { Download, FileText, Loader2, PanelRightClose } from 'lucide-react'
+import { getDocumentChunks, getDocumentFileUrl } from '../api/docrag.js'
 
 export default function DocumentViewer({
   width,
-  sources,
-  activeCiteIndex,
-  onSelectCite,
+  doc,
+  viewMode,
+  onViewModeChange,
+  highlightedChunkIndex,
+  activeHit,
+  isResizing,
   onClose,
 }) {
-  const itemRefs = useRef({})
+  const [chunks, setChunks] = useState([])
+  const [loadingChunks, setLoadingChunks] = useState(false)
+  const [chunkError, setChunkError] = useState(null)
+  const chunkRefs = useRef({})
 
+  const docId = doc?.id ?? null
+  const isPdf = doc?.filename?.toLowerCase().endsWith('.pdf') ?? false
+  const hasFile = Boolean(doc?.has_file)
+
+  // Belge değiştiğinde tüm chunk'ları çek
   useEffect(() => {
-    if (!activeCiteIndex) return
+    if (!docId) {
+      setChunks([])
+      setChunkError(null)
+      return
+    }
 
-    const el = itemRefs.current[activeCiteIndex]
+    let cancelled = false
+    setLoadingChunks(true)
+    setChunkError(null)
 
+    getDocumentChunks(docId)
+      .then((data) => {
+        if (!cancelled) setChunks(data)
+      })
+      .catch((err) => {
+        if (!cancelled) setChunkError(err.message || 'Belge metni yüklenemedi.')
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingChunks(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [docId])
+
+  // Metin modunda ilgili chunk'a kaydır
+  useEffect(() => {
+    if (viewMode !== 'text' || highlightedChunkIndex === null || highlightedChunkIndex === undefined) {
+      return
+    }
+    const el = chunkRefs.current[highlightedChunkIndex]
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'center' })
     }
-  }, [activeCiteIndex, sources])
-
-  const activeHit = activeCiteIndex ? sources[activeCiteIndex - 1] : null
-  const headerTitle = activeHit?.filename || sources[0]?.filename || 'Kaynak görünümü'
+  }, [viewMode, highlightedChunkIndex, chunks])
 
   return (
     <section
@@ -29,117 +66,190 @@ export default function DocumentViewer({
       className="shrink-0 min-w-70 flex flex-col bg-viewer"
     >
       {/* Üst şerit */}
-      <div className="px-4 py-3 border-b border-border bg-sidebar flex items-center justify-between gap-3 shrink-0">
+      <div className="px-4 py-2.5 border-b border-border bg-sidebar flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           <FileText className="size-3.5 shrink-0 text-accent" />
-          <span className="text-[12.5px] font-medium text-ink truncate" title={headerTitle}>
-            {headerTitle}
+          <span
+            className="text-[12.5px] font-medium text-ink truncate"
+            title={doc?.filename || 'Belge görünümü'}
+          >
+            {doc?.filename || 'Belge görünümü'}
           </span>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          {sources.length > 0 && (
-            <span className="text-[11px] font-mono text-muted tabular-nums">
-              {sources.length} parça
-            </span>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {doc && (
+            <div className="inline-flex rounded-md bg-bg p-0.5 border border-border">
+              <button
+                type="button"
+                onClick={() => onViewModeChange('original')}
+                className={`px-2 py-0.5 rounded text-[11px] font-medium cursor-pointer transition-colors ${viewMode === 'original'
+                  ? 'bg-paper text-accent-ink'
+                  : 'text-muted hover:text-ink'
+                  }`}
+              >
+                Orijinal
+              </button>
+              <button
+                type="button"
+                onClick={() => onViewModeChange('text')}
+                className={`px-2 py-0.5 rounded text-[11px] font-medium cursor-pointer transition-colors ${viewMode === 'text'
+                  ? 'bg-paper text-accent-ink'
+                  : 'text-muted hover:text-ink'
+                  }`}
+              >
+                Metin
+              </button>
+            </div>
+          )}
+
+          {doc && hasFile && (
+            <a
+              href={getDocumentFileUrl(doc.id, true)}
+              title="Orijinal dosyayı indir"
+              aria-label="Orijinal dosyayı indir"
+              className="p-1 rounded text-ink-soft hover:bg-border/70 transition-colors"
+            >
+              <Download className="size-3.5" />
+            </a>
           )}
 
           <button
             type="button"
             onClick={onClose}
             title="Paneli kapat"
-            aria-label="Kaynak panelini kapat"
-            className="p-1 rounded text-ink-soft hoveR:bg-border/70 transition-colors cursor-pointer"
+            aria-label="Belge panelini kapat"
+            className="p-1 rounded text-ink-soft hover:bg-border/70 transition-colors cursor-pointer"
           >
             <PanelRightClose className="size-3.5" />
           </button>
         </div>
-
       </div>
 
-      {/* Kağıt görünümü */}
-      <div className="flex-1 overflow-y-auto p-5">
-        {sources.length == 0 ? (
-          <div className="h-full flex items-center justify-center text-center px-6">
-            <p className="text-[13px] text-muted leading-relaxed max-w-xs">
-              Bir cevaptaki <span className="font-mono text-accent-ink">[1]</span>
-              etiketine veya kaynak satırına tıkladığında eşleşen metin parçaları burada açılır.
-            </p>
-          </div>
-        ) : (
-          <div className="rounded-xl bg-paper p-6 min-h-full space-y-4 shadow-[0_2px_18px_rgba(28,27,24,0.06)]">
-            <div className="pb-3.5 border-b border-border">
-              <p className="text-[10.5px] uppercase tracking-widest text-muted font-mono mb-1">
-                Eşleşen kaynak parçaları
-              </p>
-              <h3 className="font-display text-lg font-normal text-ink leading-snug">
-                {activeHit?.document_title || sources[0]?.document_title}
-              </h3>
+      {/* İçerik */}
+      {!doc ? (
+        <div className="flex-1 flex items-center justify-center text-center px-6">
+          <p className="text-[13px] text-muted leading-relaxed max-w-xs">
+            Sol panelden bir belge seç veya cevaptaki{' '}
+            <span className="font-mono text-accent-ink">[1]</span> etiketine tıkla.
+          </p>
+        </div>
+      ) : viewMode === 'original' ? (
+        <div className="flex-1 min-h-0 flex flex-col">
+          {hasFile && isPdf ? (
+            <iframe
+              src={getDocumentFileUrl(doc.id)}
+              title={doc.title}
+              className={`w-full h-full border-0 bg-paper ${isResizing ? 'pointer-events-none' : ''
+                }`}
+            />
+          ) : (
+            <div className="flex-1 flex items-center justify-center p-6">
+              <div className="max-w-xs text-center space-y-3 bg-paper rounded-xl p-6 border border-border">
+                <p className="text-[13.5px] font-medium text-ink">{doc.title}</p>
+                <p className="text-[12.5px] text-muted leading-relaxed">
+                  {hasFile
+                    ? 'Tarayıcı bu dosya türünü doğrudan çizemiyor. İndirebilir veya Metin sekmesinden vurgulu okuyabilirsin.'
+                    : 'Bu belge dosya saklama eklenmeden önce yüklendiği için orijinal kopyası veritabanında yok. Silip yeniden yükleyebilir veya Metin sekmesini kullanabilirsin.'}
+                </p>
+                <div className="flex items-center justify-center gap-2 pt-1">
+                  {hasFile && (
+                    <a
+                      href={getDocumentFileUrl(doc.id, true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-on-accent text-[12px] font-medium transition-colors"
+                    >
+                      <Download className="size-3.5" />
+                      İndir
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => onViewModeChange('text')}
+                    className="px-3 py-1.5 rounded-lg border border-border hover:bg-bg text-[12px] text-ink-soft cursor-pointer transition-colors"
+                  >
+                    Metin görünümü
+                  </button>
+                </div>
+              </div>
             </div>
+          )}
+        </div>
+      ) : (
+        <div className="flex-1 overflow-y-auto p-5">
+          {loadingChunks ? (
+            <div className="h-full flex items-center justify-center gap-2 text-[13px] text-muted">
+              <Loader2 className="size-4 animate-spin text-accent" />
+              <span>Belge yükleniyor…</span>
+            </div>
+          ) : chunkError ? (
+            <div className="rounded-xl bg-danger-soft px-4 py-3 text-[13px] text-danger">
+              {chunkError}
+            </div>
+          ) : (
+            <div className="rounded-xl bg-paper p-6 min-h-full space-y-4 shadow-[0_2px_18px_rgba(28,27,24,0.06)]">
+              <div className="pb-3.5 border-b border-border flex items-baseline justify-between gap-2">
+                <h3 className="font-display text-lg font-normal text-ink leading-snug">
+                  {doc.title}
+                </h3>
+                <span className="text-[10.5px] font-mono text-muted shrink-0 tabular-nums">
+                  {chunks.length} parça
+                </span>
+              </div>
 
-            {sources.map((src, idx) => {
-              const citeNum = idx + 1
-              const isActive = activeCiteIndex == citeNum
-              const sectionText = src.section_path?.length ? src.section_path.join(' > ') : src.document_title
+              {chunks.map((chunk) => {
+                const isActive = highlightedChunkIndex === chunk.chunk_index
+                const sectionText = chunk.section_path?.length
+                  ? chunk.section_path.join(' › ')
+                  : ''
 
-              return (
-                <div
-                  key={src.id ?? idx}
-                  ref={(el) => {
-                    itemRefs.current[citeNum] = el
-                  }}
-                  onClick={() => onSelectCite(citeNum)}
-                  className={`rounded-lg px-4 py-3.5 border-l-[3px] transition-colors cursor-pointer
-                    ${isActive
+                return (
+                  <div
+                    key={chunk.id}
+                    ref={(el) => {
+                      chunkRefs.current[chunk.chunk_index] = el
+                    }}
+                    className={`rounded-lg px-4 py-3 border-l-[3px] transition-colors ${isActive
                       ? 'bg-accent-soft border-accent'
-                      : 'bg-transparent border-transparent hover:bg-bg/70'
-                    }`}
-                >
-                  <div className="flex items-baseline justify-between gap-2 mb-1.5">
+                      : 'bg-transparent border-transparent'
+                      }`}
+                  >
+                    {sectionText && (
+                      <p
+                        className={`text-[11.5px] font-medium mb-1 ${isActive ? 'text-accent-ink' : 'text-muted'
+                          }`}
+                      >
+                        {sectionText}
+                      </p>
+                    )}
 
-                    <h4 className={`text-[13px] font-semibold leading-snug 
-                    ${isActive ? 'text-accent-ink' : 'text-ink'}`}>
-                      <span className="font-mono text-[11px] mr-1.5 text-accent-ink">
-                        [{citeNum}]
-                      </span>
-                      {sectionText}
-                    </h4>
-                  </div>
+                    <p className="text-[13.5px] leading-[1.72] text-ink-soft whitespace-pre-wrap">
+                      {chunk.text}
+                    </p>
 
-                  <p className="text-[13.5px] leading-[1.72] text-ink-soft whitespace-pre-wrap">
-                    {src.text}
-                  </p>
-
-                  <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10.5px]
-                  font-mono text-muted tabluar-nums">
-                    <span>chunk #{src.chunk_index}</span>
-                    <span>·</span>
-                    <span>{src.token_count}</span>
-                    <span>·</span>
-                    <span>sim {src.similarity.toFixed(3)}</span>
-                    {src.rrf_score != null && src.rrf_score != undefined &&
-                      (
+                    <div className="mt-2 flex flex-wrap items-center gap-x-2 text-[10.5px] font-mono text-muted tabular-nums">
+                      <span>chunk #{chunk.chunk_index}</span>
+                      <span>·</span>
+                      <span>{chunk.token_count} tok</span>
+                      {isActive && activeHit && (
                         <>
                           <span>·</span>
-                          <span>rrf {src.rrf_score.toFixed(3)}</span>
+                          <span>sim {activeHit.similarity.toFixed(3)}</span>
+                          {activeHit.rrf_score !== null && activeHit.rrf_score !== undefined && (
+                            <>
+                              <span>·</span>
+                              <span>rrf {activeHit.rrf_score.toFixed(3)}</span>
+                            </>
+                          )}
                         </>
                       )}
-
+                    </div>
                   </div>
-                </div>
-              )
-            })}
-
-            <p className="pt-3 text-[11px] border-t border-border text-muted">
-              Tam belge önizlemesi (PDF/DOCX dosya saklama) sonraki backend adımında buraya bağlanabilir.
-
-            </p>
-
-          </div>
-        )}
-      </div>
-
+                )
+              })}
+            </div>
+          )}
+        </div>
+      )}
     </section>
-
   )
 }

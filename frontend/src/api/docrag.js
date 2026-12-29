@@ -11,7 +11,7 @@ async function request(url, options = {}) {
 }
 
 export function getHealth() {
-  return request("/api/healt");
+  return request("/api/health");
 }
 
 export function listDocuments() {
@@ -49,4 +49,12 @@ export function askDocuments({ query, documentId = null, searchMode = 'hybrid', 
       top_k: topK
     }),
   })
+}
+
+export function getDocumentChunks(documentId) {
+  return request(`/api/documents/${documentId}/chunks`)
+}
+
+export function getDocumentFileUrl(documentId, download = false) {
+  return `/api/documents/${documentId}/file${download ? '?download=true' : ''}`
 }
