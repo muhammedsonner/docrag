@@ -58,3 +58,11 @@ export function getDocumentChunks(documentId) {
 export function getDocumentFileUrl(documentId, download = false) {
   return `/api/documents/${documentId}/file${download ? '?download=true' : ''}`
 }
+
+export function renameDocument(documentId, title) {
+  return request(`/api/documents/${documentId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title })
+  })
+}

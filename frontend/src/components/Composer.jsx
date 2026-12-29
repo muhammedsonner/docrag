@@ -1,16 +1,20 @@
-import { ArrowUp, Loader2 } from "lucide-react";
+import { ArrowUp, Loader2, Plus } from "lucide-react";
 
 export default function Composer({
   value,
   onChange,
   onSubmit,
   disabled,
+  locked = false,
+  uploading,
+  onPickFile,
   searchMode,
   onSearchModeChange,
   provider,
-  onProviderChange
+  onProviderChange,
+  centered = false,
 }) {
-  const canSend = value.trim().length > 0 && !disabled
+  const canSend = value.trim().length > 0 && !disabled && !locked
 
   const handleKeyDown = (e) => {
     if (e.key == 'Enter' && !e.shiftKey) {
@@ -20,14 +24,14 @@ export default function Composer({
   }
 
   return (
-    <div className="px-7 pb-5 pt-2 shrink-0">
+    <div className={centered ? "w-full" : "px-7 pb-5 pt-2 shrink-0"}>
 
       <form
         onSubmit={(e) => {
           e.preventDefault()
           if (canSend) onSubmit()
         }}
-        className='max-w-xl mx-auto rounded-2xl bg-surface border border-border px-4 pt-3 pb-2
+        className='w-full max-w-3xl mx-auto rounded-2xl bg-surface border border-border px-4 pt-3.5 pb-2.5
         shadow-[0_2px_14px_rgba(27,27,24,0.045)] focus-within:border-border-hover transition-colors'
       >
         <textarea
@@ -44,6 +48,23 @@ export default function Composer({
         <div className="flex items-center justify-between gap-2 mt-1 pt-1">
 
           <div className="flex items-center gap-1.5 flex-wrap">
+
+            <button
+              type="button"
+              onClick={onPickFile}
+              disabled={disabled || uploading}
+              title="Belge yükle (.pdf / .docx)"
+              aria-label="Belge yükle"
+              className="size-7 rounded-lg flex items-center justify-center text-ink-soft
+              hover:bg-sidebar transition-colors cursor-pointer disabled:opacity-45"
+            >
+              {uploading ? (
+                <Loader2 className="size-4 animate-spin text-accent" />
+              ) : (
+                <Plus className="size-4" />
+              )}
+
+            </button>
 
             <select
               value={searchMode}
@@ -79,6 +100,7 @@ export default function Composer({
           <button
             type="submit"
             disabled={!canSend}
+            title={locked ? 'Önce bir belge seç veya yükle' : 'Gönder'}
             aria-label="Gönder"
             className={`size-8 rounded-full flex items-center justify-center shrink-0 transition-colors
               ${canSend

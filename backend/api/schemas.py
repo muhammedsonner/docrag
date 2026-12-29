@@ -20,6 +20,10 @@ class DocumentOut(BaseModel):
   created_at: datetime
 
 
+class DocumentUpdateRequest(BaseModel):
+  title: str = Field(..., min_length=1, max_length=200, description="Yeni belge başlığı")
+
+
 class ChunkOut(BaseModel):
   id: int
   document_id: int

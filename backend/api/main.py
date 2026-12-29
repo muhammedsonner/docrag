@@ -14,6 +14,7 @@ from backend.api.schemas import (
     AskRequest,
     AskResponse,
     DocumentOut,
+    DocumentUpdateRequest,
     ChunkOut,
     HealthResponse,
     IngestResponse,
@@ -21,7 +22,7 @@ from backend.api.schemas import (
     SearchResponse,
 )
 from backend.config import settings
-from backend.db import delete_document, init_db, list_documents, get_document_chunks, get_document_file
+from backend.db import delete_document, update_document_title, init_db, list_documents, get_document_chunks, get_document_file
 from backend.parsers import SUPPORTED_EXTENSIONS
 from backend.services import LLMService, RAGService
 
@@ -90,6 +91,21 @@ def remove_document(document_id: int) -> dict[str, bool | int]:
     if not deleted:
         raise HTTPException(status_code=404, detail=f"Belge bulunamadı: id={document_id}")
     return {"deleted": True, "document_id": document_id}
+
+
+@app.patch("/api/documents/{document_id}", response_model=DocumentOut)
+def rename_document(document_id: int, payload: DocumentUpdateRequest) -> DocumentOut:
+    
+    clean_title = payload.title.strip()
+
+    if not clean_title:
+        raise HTTPException(status_code=400, detail="Belge başlığı boş olamaz.")
+
+    updated = update_document_title(document_id, clean_title)
+    if updated is None:
+        raise HTTPException(status_code=404, detail=f"Belge bulunamadı: id={document_id}")
+
+    return DocumentOut(**updated)
 
 
 @app.get("/api/documents/{document_id}/file")

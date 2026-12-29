@@ -120,6 +120,22 @@ def delete_document(document_id: int) -> bool:
       return cur.rowcount > 0
 
 
+def update_document_title(document_id: int, title:str) -> dict[str, Any] | None:
+  """Belgenin başlığını günceller ve güncel kaydı döndürür."""
+
+  sql = """
+    UPDATE documents
+    SET title = %s
+    WHERE id = %s
+    RETURNING id, filename, title, chunk_count, (file_data IS NOT NULL) AS has_file, created_at
+  """
+
+  with get_connection() as conn:
+    with conn.cursor() as cur:
+      cur.execute(sql, (title, document_id))
+      return cur.fetchone()
+
+
 def get_document_file(document_id: int) -> dict[str, Any] | None:
   """Belgenin orijinal dosya baytlarını ve MIME türünü döndürür."""
 
