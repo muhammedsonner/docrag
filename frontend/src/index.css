@@ -1,1 +1,46 @@
 @import "tailwindcss";
+@import "@fontsource-variable/plus-jakarta-sans";
+@import "@fontsource-variable/jetbrains-mono";
+
+
+@theme {
+  --color-bg: #f6f4ef;
+  --color-sidebar: #efece5;
+  --color-sidebar-active: #e3ece7;
+  --color-viewer: #e8e4db;
+  --color-surface: #fcfbf8;
+  --color-paper: #ffffff;
+  --color-border: #e4dfd4;
+  --color-border-hover: #d3ccbe;
+  --color-ink: #1e1c18;
+  --color-ink-soft: #4a463e;
+  --color-muted: #7a7468;
+  --color-user-bubble: #eae5da;
+  --color-accent: #1b4d3e;
+  --color-accent-hover: #143b30;
+  --color-accent-soft: #e2ede7;
+  --color-accent-ink: #1a4a3b;
+  --color-on-accent: #faf9f6;
+  --color-danger: #9b2c2c;
+  --color-danger-soft: #f9ebeb;
+
+  --font-display: Georgia, "Palatino Linotype", "Book Antiqua", serif;
+  --font-sans: "Plus Jakarta Sans Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+}
+
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    background-color: var(--color-bg);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+}
