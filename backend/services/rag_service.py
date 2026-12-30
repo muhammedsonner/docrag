@@ -6,6 +6,8 @@ import hashlib
 from pathlib import Path
 from typing import Any
 
+from uuid import UUID
+
 import mimetypes
 
 from backend.chunkers import chunk_recursive, load_tokenizer
@@ -38,7 +40,7 @@ class RAGService:
         truncate_dim=settings.embedding_dim if settings.embedding_dim < 768 else None
     )
 
-  def ingest_document(self, file_path: str | Path, title: str | None = None) -> dict[str, Any]:
+  def ingest_document(self, user_id: UUID, file_path: str | Path, title: str | None = None) -> dict[str, Any]:
     """DOCX dosyasını ayrıştırır, parçalar, embed eder ve PostgreSQL'e kaydeder."""
     
     path = Path(file_path)
@@ -46,7 +48,7 @@ class RAGService:
       raise FileNotFoundError(f"Dosya bulunamadı: {path}")
 
     file_hash = compute_file_hash(path)
-    existing = get_document_by_hash(file_hash)
+    existing = get_document_by_hash(user_id, file_hash)
     
     if existing is not None:
       return {
@@ -82,6 +84,7 @@ class RAGService:
       mime_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
 
     doc_id = insert_document_with_chunks(
+      user_id=user_id,
       filename=path.name,
       title=doc_title,
       file_hash=file_hash,
@@ -99,7 +102,14 @@ class RAGService:
       "already_exists": False
     }
 
-  def search(self, query: str, top_k: int | None = None, document_id: int | None = None, mode: str = "hybrid") -> list[dict[str, Any]]:
+  def search(
+      self, 
+      user_id: UUID,
+      query: str,
+      top_k: int | None = None,
+      document_id: UUID | None = None,
+      mode: str = "hybrid"
+    ) -> list[dict[str, Any]]:
     """Kullanıcı sorusunu hybrid (vektör + FTS + RRF) veya yalnızca vektör ile arar."""
 
     k = top_k if top_k is not None else settings.top_k
@@ -107,12 +117,14 @@ class RAGService:
 
     if mode == "vector":
       return search_similar_chunks(
+        user_id=user_id,
         query_embedding=query_emb,
         top_k=k,
         document_id=document_id
       )
 
     return search_hybrid_chunks(
+      user_id=user_id,
       query_text=query,
       query_embedding=query_emb, 
       top_k=k, 

@@ -43,6 +43,12 @@ class Settings(BaseSettings):
     openrouter_api_key: str = ""
     ollama_base_url: str = "http://localhost:11434/v1"
 
+    # Auth / JWT ayarları
+    jwt_secret_key: str = "dev-secret-change-me"
+    jwt_algorithm: str = "HS256"
+    jwt_expire_minutes: int = 60 * 24 * 30 # 30 gün
+    auth_cookie_name: str = "docrag_session"
+
     @property
     def database_url(self) -> str:
         """psycopg için güvenli bağlantı adresi üretir."""

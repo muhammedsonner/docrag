@@ -3,28 +3,67 @@
 from urllib.parse import quote
 from fastapi.responses import Response
 
+from typing import Any
+from uuid import UUID
+
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 import tempfile
 
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import FastAPI, File, Form, Depends, HTTPException, Request, UploadFile, status
+
+from backend.api.deps import get_current_user
 
 from backend.api.schemas import (
-    AskRequest,
-    AskResponse,
+    HealthResponse,
+    LoginRequest,
+    RegisterRequest,
+    UserOut,
     DocumentOut,
     DocumentUpdateRequest,
     ChunkOut,
-    HealthResponse,
     IngestResponse,
+    SearchHit,
     SearchRequest,
     SearchResponse,
+    AskRequest,
+    AskResponse,
+    ConversationCreateRequest,
+    ConversationUpdateRequest,
+    ConversationOut,
+    MessageOut,
+    ConversationAskRequest,
+    ConversationAskResponse
 )
+
+from backend.db import (
+    init_db,
+    create_user,
+    get_user_by_email,
+    delete_document,
+    update_document_title,
+    list_documents,
+    get_document_chunks,
+    get_document_file,
+    document_exists_for_user,
+    create_conversation,
+    list_conversations,
+    get_conversation,
+    update_conversation,
+    delete_conversation,
+    list_messages,
+    add_message
+)
+
 from backend.config import settings
-from backend.db import delete_document, update_document_title, init_db, list_documents, get_document_chunks, get_document_file
 from backend.parsers import SUPPORTED_EXTENSIONS
 from backend.services import LLMService, RAGService
+from backend.services.auth_service import(
+    create_access_token,
+    hash_password,
+    verify_password
+)
 
 
 @asynccontextmanager
@@ -53,11 +92,70 @@ def health() -> HealthResponse:
     )
 
 
+def _set_auth_cookie(response: Response, user_id: UUID) -> None:
+    token = create_access_token(user_id)
+    response.set_cookie(
+        key=settings.auth_cookie_name,
+        value=token,
+        httponly=True,
+        samesite="lax",
+        secure=False,  # Üretimde HTTPS ile True Olacak
+        max_age=settings.jwt_expire_minutes * 60 ,
+        path="/"
+    )
+
+
+@app.post("/api/auth/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
+def register(payload: RegisterRequest, response: Response) -> UserOut:
+    existing = get_user_by_email(payload.email)
+    
+    if existing is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Bu e-posta adresiyle kayıtlı bir hesap zaten var.")
+
+    clean_name = payload.full_name.strip()
+
+    if len(clean_name) < 2:
+        raise HTTPException(status_code=400, detail="Ad soyad en az 2 karakter olmalıdır")
+
+    user = create_user(
+        email=payload.email,
+        full_name=clean_name,
+        password_hash=hash_password(payload.password)
+    )
+    _set_auth_cookie(response, user["id"])
+    
+    return UserOut(**user)
+
+
+@app.post("/api/auth/login", response_model=UserOut)
+def login(payload: LoginRequest, response: Response) -> UserOut:
+    user = get_user_by_email(payload.email)
+
+    if user is None or not verify_password(payload.password, user["password_hash"]):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="E-posta veya parola hatalı.")
+
+    _set_auth_cookie(response, user["id"])
+
+    return UserOut(**user)
+
+
+@app.post("/api/auth/logout")
+def logout(response: Response) -> dict[str, bool]:
+    response.delete_cookie(key=settings.auth_cookie_name, path="/")
+    return { "logged_out": True }
+
+
+@app.get("/api/auth/me", response_model=UserOut)
+def me(current_user: dict[str, Any] = Depends(get_current_user)) -> UserOut:
+    return UserOut(**current_user)
+
+
 @app.post("/api/documents", response_model=IngestResponse)
 def upload_document(
     request: Request,
     file: UploadFile = File(...),
     title: str | None = Form(default=None),
+    current_user: dict[str, Any] = Depends(get_current_user)
 ) -> IngestResponse:
     ext = Path(file.filename).suffix.lower() if file.filename else ""
     if ext not in SUPPORTED_EXTENSIONS:
@@ -73,7 +171,7 @@ def upload_document(
         tmp_path = Path(tmpdir) / safe_name
         tmp_path.write_bytes(file.file.read())
         try:
-            result = rag.ingest_document(tmp_path, title=title)
+            result = rag.ingest_document(current_user["id"], tmp_path, title=title)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -81,27 +179,27 @@ def upload_document(
 
 
 @app.get("/api/documents", response_model=list[DocumentOut])
-def get_documents() -> list[DocumentOut]:
-    return [DocumentOut(**doc) for doc in list_documents()]
+def get_documents(current_user: dict[str, Any] = Depends(get_current_user)) -> list[DocumentOut]:
+    return [DocumentOut(**doc) for doc in list_documents(current_user["id"])]
 
 
 @app.delete("/api/documents/{document_id}")
-def remove_document(document_id: int) -> dict[str, bool | int]:
-    deleted = delete_document(document_id)
+def remove_document(document_id: UUID, current_user: dict[str, Any] = Depends(get_current_user)) -> dict[str, bool | UUID]:
+    deleted = delete_document(current_user["id"], document_id)
     if not deleted:
         raise HTTPException(status_code=404, detail=f"Belge bulunamadı: id={document_id}")
     return {"deleted": True, "document_id": document_id}
 
 
 @app.patch("/api/documents/{document_id}", response_model=DocumentOut)
-def rename_document(document_id: int, payload: DocumentUpdateRequest) -> DocumentOut:
+def rename_document(document_id: UUID, payload: DocumentUpdateRequest, current_user: dict[str, Any] = Depends(get_current_user)) -> DocumentOut:
     
     clean_title = payload.title.strip()
 
     if not clean_title:
         raise HTTPException(status_code=400, detail="Belge başlığı boş olamaz.")
 
-    updated = update_document_title(document_id, clean_title)
+    updated = update_document_title(current_user["id"], document_id, clean_title)
     if updated is None:
         raise HTTPException(status_code=404, detail=f"Belge bulunamadı: id={document_id}")
 
@@ -109,8 +207,8 @@ def rename_document(document_id: int, payload: DocumentUpdateRequest) -> Documen
 
 
 @app.get("/api/documents/{document_id}/file")
-def download_document_file(document_id: int, download: bool = False) -> Response:
-    record = get_document_file(document_id)
+def download_document_file(document_id: UUID, download: bool = False, current_user: dict[str, Any] = Depends(get_current_user)) -> Response:
+    record = get_document_file(current_user["id"], document_id)
 
     if record is None:
         raise HTTPException(status_code=404, detail=f"Bu belge için saklanmış orijinal dosya bulunamadı: id={document_id}")
@@ -125,8 +223,8 @@ def download_document_file(document_id: int, download: bool = False) -> Response
     )
 
 @app.get("/api/documents/{document_id}/chunks", response_model=list[ChunkOut])
-def get_doc_chunks(document_id: int) -> list[ChunkOut]:
-    chunks = get_document_chunks(document_id)
+def get_doc_chunks(document_id: UUID, current_user: dict[str, Any] = Depends(get_current_user)) -> list[ChunkOut]:
+    chunks = get_document_chunks(current_user["id"], document_id)
 
     if not chunks:
         raise HTTPException(status_code=404, detail=f"Belgeye ait parça bulunamadı: id={document_id}")
@@ -136,9 +234,10 @@ def get_doc_chunks(document_id: int) -> list[ChunkOut]:
 
 
 @app.post("/api/search", response_model=SearchResponse)
-def search_documents(request: Request, payload: SearchRequest) -> SearchResponse:
+def search_documents(request: Request, payload: SearchRequest, current_user: dict[str, Any] = Depends(get_current_user)) -> SearchResponse:
     rag: RAGService = request.app.state.rag
     hits = rag.search(
+        user_id=current_user["id"],
         query=payload.query,
         top_k=payload.top_k,
         document_id=payload.document_id,
@@ -148,11 +247,12 @@ def search_documents(request: Request, payload: SearchRequest) -> SearchResponse
 
 
 @app.post("/api/ask", response_model=AskResponse)
-def ask_documents(request: Request, payload: AskRequest) -> AskResponse:
+def ask_documents(request: Request, payload: AskRequest, current_user: dict[str, Any] = Depends(get_current_user)) -> AskResponse:
     rag: RAGService = request.app.state.rag
     llm: LLMService = request.app.state.llm
 
     hits = rag.search(
+        user_id=current_user["id"],
         query=payload.query,
         top_k=payload.top_k,
         document_id=payload.document_id,
@@ -175,4 +275,146 @@ def ask_documents(request: Request, payload: AskRequest) -> AskResponse:
         provider=used_provider,
         model=used_model,
         sources=hits,
+    )
+
+
+# --- Conversations ---
+
+@app.get("/api/conversations", response_model=list[ConversationOut])
+def get_conversations(current_user: dict[str, Any] = Depends(get_current_user)) -> list[ConversationOut]:
+    return [ConversationOut(**c) for c in list_conversations(current_user["id"])]
+
+
+@app.post("/api/conversations", response_model=ConversationOut, status_code=status.HTTP_201_CREATED)
+def start_conversation(payload: ConversationCreateRequest, current_user: dict[str, Any] = Depends(get_current_user)) -> ConversationOut:
+    if payload.document_id is not None and not document_exists_for_user(current_user["id"], payload.document_id):
+        raise HTTPException(status_code=404, detail="Belge bulunamadı")
+
+    conv = create_conversation(
+        user_id=current_user["id"],
+        document_id=payload.document_id,
+        title=payload.title or "Yeni sohbet",
+    )
+    return ConversationOut(**conv)
+
+
+@app.get("/api/conversations/{conversation_id}/messages", response_model=list[MessageOut])
+def get_conversation_messages(conversation_id: UUID, current_user: dict[str, Any] = Depends(get_current_user)) -> list[MessageOut]:
+    conv = get_conversation(current_user["id"], conversation_id)
+
+    if conv is None:
+        raise HTTPException(status_code=404, detail="Sohbet bulunamadı.")
+
+    return [MessageOut(**m) for m in list_messages(current_user["id"], conversation_id)]
+
+
+@app.patch("/api/conversations/{conversation_id}", response_model=ConversationOut)
+def edit_conversation(conversation_id: UUID, payload: ConversationUpdateRequest, current_user: dict[str, Any] = Depends(get_current_user)) -> ConversationOut:
+
+    clean_title: str | None = None
+    if payload.title is not None:
+        clean_title = payload.title.strip()
+        if not clean_title:
+            raise HTTPException(status_code=400, detail="Sohbet başlığı boş olamaz.")
+
+    update_doc = "document_id" in payload.model_fields_set
+    if update_doc and payload.document_id is not None:
+        if not document_exists_for_user(current_user["id"], payload.document_id):
+            raise HTTPException(status_code=404, detail="Belge bulunamadı.")
+    
+    updated = update_conversation(
+        user_id=current_user["id"],
+        conversation_id=conversation_id,
+        title=clean_title,
+        document_id=payload.document_id,
+        update_document_id=update_doc
+    )
+
+    if updated is None:
+        raise HTTPException(status_code=404, detail="Sohbet bulunamadı.")
+
+    return ConversationOut(**updated)
+
+
+@app.delete("/api/conversations/{conversation_id}")
+def remove_conversation(
+    conversation_id: UUID,
+    current_user: dict[str, Any] = Depends(get_current_user)
+) -> dict[str, bool | UUID]:
+    deleted = delete_conversation(current_user["id"], conversation_id)
+
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Sohbet bulunamadı.")
+    return {"deleted": True, "conversation_id": conversation_id}
+
+
+@app.post("/api/conversations/{conversation_id}/ask", response_model=ConversationAskResponse)
+def ask_in_conversation(
+    request: Request,
+    conversation_id: UUID,
+    payload: ConversationAskRequest,
+    current_user: dict[str, Any] = Depends(get_current_user)
+) -> ConversationAskResponse:
+    user_id: UUID = current_user["id"]
+    conv = get_conversation(user_id, conversation_id)
+
+    if conv is None:
+        raise HTTPException(status_code=404, detail="Sohbet bulunamadı.")
+
+    if payload.document_id is not None and not document_exists_for_user(user_id, payload.document_id):
+        raise HTTPException(status_code=404, detail="Belge bulunamadı.")
+
+    scope_doc_id = payload.document_id if payload.document_id is not None else conv["document_id"]
+
+    rag: RAGService = request.app.state.rag
+    llm: LLMService = request.app.state.llm
+
+    user_msg = add_message(
+        conversation_id=conversation_id,
+        role="user",
+        content=payload.query
+    )
+
+    hits = rag.search(
+        user_id=user_id,
+        query=payload.query,
+        top_k=payload.top_k,
+        document_id=scope_doc_id,
+        mode=payload.search_mode
+    )
+
+    try:
+        answer, used_provider, used_model = llm.generate_answer(
+            query=payload.query,
+            hits=hits,
+            provider=payload.provider,
+            model=payload.model
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"LLM hatası: {exc}") from exc
+
+    serialized_sources = [SearchHit(**h).model_dump(mode="json") for h in hits]
+
+    assistant_msg = add_message(
+        conversation_id=conversation_id,
+        role="assistant",
+        content=answer,
+        provider=used_provider,
+        model=used_model,
+        search_mode=payload.search_mode,
+        sources=serialized_sources
+    )
+
+    if conv["title"] == "Yeni sohbet":
+        auto_title = payload.query.strip().replace("\n", " ")
+        if len(auto_title) > 50:
+            auto_title = auto_title[:50].rstrip() + "..."
+        conv = update_conversation(user_id, conversation_id, title=auto_title) or conv
+    else:
+        conv = get_conversation(user_id, conversation_id) or conv
+
+    return ConversationAskResponse(
+        conversation=ConversationOut(**conv),
+        user_message=MessageOut(**user_msg),
+        assistant_message=MessageOut(**assistant_msg)
     )

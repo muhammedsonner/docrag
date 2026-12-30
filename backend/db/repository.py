@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from uuid import UUID
+
 import re
 from typing import Any
 
@@ -30,22 +32,72 @@ def _clean_fts_query(query_text: str) -> str:
   return " ".join(kept)
 
 
-def get_document_by_hash(file_hash: str) -> dict[str, Any] | None:
-  """Aynı SHA-256 özetine sahip belge varsa kaydını döndürür"""
-  
+# --- Users CRUD ---
+
+def create_user(email: str, full_name: str, password_hash: str) -> dict[str, Any]:
+  """Yeni kullanıcı kaydı oluşturur ve parola hash'i hariç kaydı döndürür."""
+
   sql = """
-      SELECT id, filename, title, file_hash, chunk_count, created_at
-      FROM documents
-      WHERE file_hash = %s
+    INSERT INTO users (email, full_name, password_hash)
+    VALUES (%s, %s, %s)
+    RETURNING id, email, full_name, created_at
   """
 
   with get_connection() as conn:
     with conn.cursor() as cur:
-      cur.execute(sql, (file_hash,))
+      cur.execute(sql, (email.strip().lower(), full_name.strip(), password_hash))
+      return cur.fetchone()
+
+
+def get_user_by_email(email: str) -> dict[str, Any] | None:
+  """E-posta ile kullanıcıyı (login doğrulaması için password_hash dahil) getirir."""
+
+  sql = """
+    SELECT id, email, full_name, password_hash, created_at
+    FROM users
+    WHERE email = %s
+  """
+
+  with get_connection() as conn:
+    with conn.cursor() as cur:
+      cur.execute(sql, (email.strip().lower(),))
+      return cur.fetchone()
+
+
+def get_user_by_id(user_id: UUID) -> dict[str, Any] | None:
+  """UUID ile kullanıcıyı (password_hash olmadan) getirir."""
+
+  sql = """
+    SELECT id, email, full_name, created_at
+    FROM users
+    WHERE id = %s
+  """
+
+  with get_connection() as conn:
+    with conn.cursor() as cur:
+      cur.execute(sql, (user_id,))
+      return cur.fetchone()
+
+
+# --- Document & Chunk CRUD ---
+
+def get_document_by_hash(user_id: UUID, file_hash: str) -> dict[str, Any] | None:
+  """Kullanıcıda aynı SHA-256 özetine sahip belge varsa kaydını döndürür."""
+  
+  sql = """
+      SELECT id, filename, title, file_hash, chunk_count, created_at
+      FROM documents
+      WHERE user_id = %s AND file_hash = %s
+  """
+
+  with get_connection() as conn:
+    with conn.cursor() as cur:
+      cur.execute(sql, (user_id, file_hash))
       return cur.fetchone()
 
 
 def insert_document_with_chunks(
+      user_id: UUID,
       filename: str, 
       title: str, 
       file_hash: str, 
@@ -53,15 +105,15 @@ def insert_document_with_chunks(
       embeddings: np.ndarray, 
       file_data: bytes | None = None, 
       mime_type: str | None = None
-    ) -> int:
+    ) -> UUID:
   """Belgeyi ve tüm chunk + embedding kayıtlarını tek transaction içinde ekler."""
 
   if len(chunks) != len(embeddings):
     raise ValueError(f"Chunk ({len(chunks)}) ve embedding({len(embeddings)}) sayıları eşleşmiyor.")
 
   doc_sql = """
-      INSERT INTO documents (filename, title, file_hash, chunk_count, file_data, mime_type)
-      VALUES (%s, %s, %s, %s, %s, %s)
+      INSERT INTO documents (user_id, filename, title, file_hash, chunk_count, file_data, mime_type)
+      VALUES (%s, %s, %s, %s, %s, %s, %s)
       RETURNING id
   """
 
@@ -72,8 +124,8 @@ def insert_document_with_chunks(
 
   with get_connection() as conn:
     with conn.cursor() as cur:
-      cur.execute(doc_sql, (filename, title, file_hash, len(chunks), file_data, mime_type))
-      doc_id: int = cur.fetchone()['id']
+      cur.execute(doc_sql, (user_id, filename, title, file_hash, len(chunks), file_data, mime_type))
+      doc_id: UUID = cur.fetchone()['id']
 
       rows = [
         (
@@ -91,68 +143,69 @@ def insert_document_with_chunks(
   return doc_id
 
 
-def list_documents() -> list[dict[str, Any]]:
-  """Veritabanındaki tüm belgeleri yeniden eskiye doğru listeler."""
+def list_documents(user_id: UUID) -> list[dict[str, Any]]:
+  """Kullanıcıya ait tüm belgeleri yeniden eskiye doğru listeler."""
   
   sql = """
     SELECT id, filename, title, chunk_count, (file_data IS NOT NULL) AS has_file, created_at
     FROM documents
+    WHERE user_id = %s
     ORDER BY created_at DESC, id ASC
   """
 
   with get_connection() as conn:
     with conn.cursor() as cur:
-      cur.execute(sql)
+      cur.execute(sql, (user_id,))
       return cur.fetchall()
 
 
-def delete_document(document_id: int) -> bool:
-  """Belgeyi (ve CASCADE ile tüm chunk'larını) siler."""
+def delete_document(user_id: UUID, document_id: UUID) -> bool:
+  """Kullanıcıya ait belgeyi (ve CASCADE ile tüm chunk'larını) siler."""
   
   sql = """
     DELETE FROM documents 
-    WHERE id = %s
+    WHERE user_id = %s AND id = %s
   """
 
   with get_connection() as conn:
     with conn.cursor() as cur:
-      cur.execute(sql, (document_id,))
+      cur.execute(sql, (user_id, document_id))
       return cur.rowcount > 0
 
 
-def update_document_title(document_id: int, title:str) -> dict[str, Any] | None:
-  """Belgenin başlığını günceller ve güncel kaydı döndürür."""
+def update_document_title(user_id: UUID, document_id: UUID, title:str) -> dict[str, Any] | None:
+  """Kullanıcıya ait belgenin başlığını günceller ve güncel kaydı döndürür."""
 
   sql = """
     UPDATE documents
     SET title = %s
-    WHERE id = %s
+    WHERE user_id = %s AND id = %s
     RETURNING id, filename, title, chunk_count, (file_data IS NOT NULL) AS has_file, created_at
   """
 
   with get_connection() as conn:
     with conn.cursor() as cur:
-      cur.execute(sql, (title, document_id))
+      cur.execute(sql, (title, user_id, document_id))
       return cur.fetchone()
 
 
-def get_document_file(document_id: int) -> dict[str, Any] | None:
-  """Belgenin orijinal dosya baytlarını ve MIME türünü döndürür."""
+def get_document_file(user_id: UUID, document_id: UUID) -> dict[str, Any] | None:
+  """Kullanıcıya ait belgenin orijinal dosya baytlarını ve MIME türünü döndürür."""
 
   sql = """
     SELECT filename, mime_type, file_data
     FROM documents
-    WHERE id = %s AND file_data IS NOT NULL
+    WHERE user_id = %s AND id = %s AND file_data IS NOT NULL
   """
 
   with get_connection() as conn:
     with conn.cursor() as cur:
-      cur.execute(sql, (document_id,))
+      cur.execute(sql, (user_id, document_id,))
       return cur.fetchone()
 
 
-def get_document_chunks(document_id: int) -> list[dict[str, Any]]:
-  """Belgeye ait tüm chunk'ları okuma sırasına göre döndürür."""
+def get_document_chunks(user_id: UUID, document_id: UUID) -> list[dict[str, Any]]:
+  """Kullanıcıya ait belgenin tüm chunk'ları okuma sırasına göre döndürür."""
 
   sql = """
     SELECT 
@@ -166,19 +219,24 @@ def get_document_chunks(document_id: int) -> list[dict[str, Any]]:
         c.token_count
     FROM chunks c
     JOIN documents d ON d.id = c.document_id
-    WHERE c.document_id = %s
+    WHERE d.user_id = %s AND c.document_id = %s
     ORDER BY c.chunk_index ASC  
   """
 
   with get_connection() as conn:
     with conn.cursor() as cur:
-      cur.execute(sql, (document_id,))
+      cur.execute(sql, (user_id, document_id,))
       return cur.fetchall()
 
 
-def search_similar_chunks(query_embedding: np.ndarray, top_k: int = 5, document_id: int | None = None,) -> list[dict[str, Any]]:
+def search_similar_chunks(
+    user_id: UUID,
+    query_embedding: np.ndarray,
+    top_k: int = 5,
+    document_id: UUID | None = None,
+  ) -> list[dict[str, Any]]:
 
-  """Sorgu vektörüne kosinüs benzerliğine göre en yakın top_k chunk'ı getirir."""
+  """Kullanıcının belgeleri içinde kosinüs benzerliğine göre en yakın top_k chunk'ı getirir."""
   
   q_vec = np.asarray(query_embedding, dtype = np.float32)
 
@@ -196,12 +254,12 @@ def search_similar_chunks(query_embedding: np.ndarray, top_k: int = 5, document_
           1 - (c.embedding <=> %s) AS similarity
       FROM chunks c
       JOIN documents d ON d.id = c.document_id
-      WHERE c.document_id = %s
+      WHERE d.user_id = %s AND c.document_id = %s
       ORDER BY c.embedding <=> %s
       LIMIT %s
     """
 
-    params: tuple[Any, ...] = (q_vec, document_id, q_vec, top_k)
+    params: tuple[Any, ...] = (q_vec, user_id, document_id, q_vec, top_k)
 
   else:
     sql = """
@@ -217,11 +275,12 @@ def search_similar_chunks(query_embedding: np.ndarray, top_k: int = 5, document_
           1 - (c.embedding <=> %s) AS similarity
       FROM chunks c
       JOIN documents d ON d.id = c.document_id
+      WHERE d.user_id = %s
       ORDER BY c.embedding <=> %s
       LIMIT %s
     """
 
-    params = (q_vec, q_vec, top_k)
+    params = (q_vec, user_id, q_vec, top_k)
 
   
   with get_connection() as conn:
@@ -231,16 +290,17 @@ def search_similar_chunks(query_embedding: np.ndarray, top_k: int = 5, document_
 
 
 def search_hybrid_chunks(
+  user_id: UUID,
   query_text: str,
   query_embedding: np.ndarray,
   top_k: int = 5,
-  document_id: int | None = None,
+  document_id: UUID | None = None,
   candidate_k: int = 20,
   rrf_k: int = 20,
   vec_weight: float = 0.75,
   fts_weight: float = 0.25,
 ) -> list[dict[str, Any]]:
-  """pgvector (anlamsal) + PostgreSQL tsvector (kelime) sonuçlarını taban cezalı ağırlıklı RRF ile birleştirir."""
+  """Kullanıcının belgeleri içinde pgvector + tsvector hibrit aramasını RRF ile birleştirir."""
 
   q_vec = np.asarray(query_embedding, dtype=np.float32)
   fts_query = _clean_fts_query(query_text)
@@ -261,32 +321,36 @@ def search_hybrid_chunks(
       ),
 
       vec_ranked AS (
-        SELECT
-            c.id,
-            1 - (c.embedding <=> %(q_vec)s) AS similarity,
-            ROW_NUMBER() OVER(ORDER BY c.embedding <=> %(q_vec)s, c.id ASC) AS vec_rank
-        FROM chunks c
-        WHERE TRUE {doc_filter}
-        ORDER BY c.embedding <=> %(q_vec)s, c.id ASC
-        LIMIT %(candidate_k)s
+          SELECT
+              c.id,
+              1 - (c.embedding <=> %(q_vec)s) AS similarity,
+              ROW_NUMBER() OVER(ORDER BY c.embedding <=> %(q_vec)s, c.id ASC) AS vec_rank
+          FROM chunks c
+          JOIN documents d ON d.id = c.document_id
+          WHERE d.user_id = %(user_id)s {doc_filter}
+          ORDER BY c.embedding <=> %(q_vec)s, c.id ASC
+          LIMIT %(candidate_k)s
       ),
 
       fts_matches AS (
-        SELECT
-            c.id,
-            ts_rank_cd(c.search_tsv, ts_q.q) AS fts_score
-        FROM chunks c, ts_q
-        WHERE ts_q.q IS NOT NULL AND c.search_tsv @@ ts_q.q {doc_filter}
+          SELECT
+              c.id,
+              ts_rank_cd(c.search_tsv, ts_q.q) AS fts_score
+          FROM chunks c
+          JOIN documents d ON d.id = c.document_id, ts_q
+          WHERE ts_q.q IS NOT NULL
+            AND d.user_id = %(user_id)s
+            AND c.search_tsv @@ ts_q.q {doc_filter}
       ),
 
       fts_ranked AS (
-        SELECT
-            id,
-            fts_score,
-            ROW_NUMBER() OVER(ORDER BY fts_score DESC, id ASC) AS fts_rank
-        FROM fts_matches
-        ORDER BY fts_score DESC, id ASC
-        LIMIT %(candidate_k)s
+          SELECT
+              id,
+              fts_score,
+              ROW_NUMBER() OVER(ORDER BY fts_score DESC, id ASC) AS fts_rank
+          FROM fts_matches
+          ORDER BY fts_score DESC, id ASC
+          LIMIT %(candidate_k)s
       ),
 
       combined AS (
@@ -303,7 +367,7 @@ def search_hybrid_chunks(
           JOIN chunks c ON c.id = COALESCE(v.id, f.id)
       )
 
-      SELECT 
+      SELECT
           c.id,
           c.document_id,
           d.filename,
@@ -322,6 +386,7 @@ def search_hybrid_chunks(
   """
 
   params: dict[str, Any] = {
+    "user_id": user_id,
     "fts_query": fts_query,
     "q_vec": q_vec,
     "candidate_k": cand_k,
@@ -339,3 +404,167 @@ def search_hybrid_chunks(
     with conn.cursor() as cur:
       cur.execute(sql, params)
       return cur.fetchall()
+
+
+# --- Conversations & Messages CRUD
+
+
+def document_exists_for_user(user_id: UUID, document_id: UUID) -> bool:
+  """Belgenin ilgili kullanıcıya ait olup olmadığını kontrol eder."""
+
+  sql = "SELECT 1 FROM documents WHERE id = %s AND user_id = %s;"
+
+  with get_connection() as conn:
+    with conn.cursor() as cur:
+      cur.execute(sql, (document_id, user_id))
+      return cur.fetchone() is not None
+
+
+def create_conversation(
+    user_id: UUID,
+    document_id: UUID | None = None,
+    title: str = "Yeni sohbet",
+  ) -> dict[str, Any]:
+  """Yeni bir sohbet oturumu oluşturur."""
+
+  sql = """
+    INSERT INTO conversations (user_id, document_id, title)
+    VALUES (%s, %s, %s)
+    RETURNING id, user_id, document_id, title, created_at, updated_at;
+  """
+
+  with get_connection() as conn:
+    with conn.cursor() as cur:
+      cur.execute(sql, (user_id, document_id, title.strip() or "Yeni sohbet"))
+      return cur.fetchone()
+
+
+def list_conversations(user_id: UUID) -> list[dict[str, Any]]:
+  """Kullanıcının sohbetlerini en son güncellenenden eskiye doğru listeler."""
+
+  sql = """
+    SELECT id, user_id, document_id, title, created_at, updated_at
+    FROM conversations
+    WHERE user_id = %s
+    ORDER BY updated_at DESC, created_at DESC;
+  """
+
+  with get_connection() as conn:
+    with conn.cursor() as cur:
+      cur.execute(sql, (user_id,))
+      return cur.fetchall()
+
+
+def get_conversation(user_id: UUID, conversation_id: UUID) -> dict[str, Any] | None:
+  """Kullanıcıya ait tek bir sohbeti getirir."""
+
+  sql = """
+    SELECT id, user_id, document_id, title, created_at, updated_at
+    FROM conversations
+    WHERE id = %s AND user_id = %s;
+  """
+
+  with get_connection() as conn:
+    with conn.cursor() as cur:
+      cur.execute(sql, (conversation_id, user_id))
+      return cur.fetchone()
+
+
+def update_conversation(
+    user_id: UUID,
+    conversation_id: UUID,
+    title: str | None = None,
+    document_id: UUID | None = None,
+    update_document_id: bool = False
+  ) -> dict[str, Any] | None:
+  """Sohbet başlığını ve/veya belge kapsamını günceller."""
+
+  sets: list[str] = ["updated_at = NOW()"]
+  params: list[Any] = []
+
+  if title is not None:
+    sets.append("title = %s")
+    params.append(title.strip())
+
+  if update_document_id:
+    sets.append("document_id = %s")
+    params.append(document_id)
+
+  params.extend([conversation_id, user_id])
+  sql = f"""
+    UPDATE conversations
+    SET {', '.join(sets)}
+    WHERE id = %s AND user_id = %s
+    RETURNING id, user_id, document_id, title, created_at, updated_at;
+  """
+
+  with get_connection() as conn:
+    with conn.cursor() as cur:
+      cur.execute(sql, tuple(params))
+      return cur.fetchone()
+
+
+def delete_conversation(user_id: UUID, conversation_id: UUID) -> bool:
+  """Kullanıcıya ait sohbeti (ve CASCADE ile mesajlarını) siler."""
+  sql = "DELETE FROM conversations WHERE id = %s AND user_id = %s;"
+  
+  with get_connection() as conn:
+    with conn.cursor() as cur:
+      cur.execute(sql, (conversation_id, user_id))
+      return cur.rowcount > 0
+
+    
+def list_messages(user_id: UUID, conversation_id: UUID) -> list[dict[str, Any]]:
+  """Kullanıcıya ait sohbetin mesajlarını kronolojik sırada getirir."""
+
+  sql = """
+    SELECT
+        m.id,
+        m.conversation_id,
+        m.role,
+        m.content,
+        m.provider,
+        m.model,
+        m.search_mode,
+        m.sources,
+        m.created_at
+    FROM messages m
+    JOIN conversations c ON c.id = m.conversation_id
+    WHERE m.conversation_id = %s AND c.user_id = %s
+    ORDER BY m.created_at ASC, m.id ASC;
+  """
+
+  with get_connection() as conn:
+    with conn.cursor() as cur:
+      cur.execute(sql, (conversation_id, user_id))
+      return cur.fetchall()
+
+
+def add_message(
+    conversation_id: UUID,
+    role: str,
+    content: str,
+    provider: str | None = None,
+    model: str | None = None,
+    search_mode: str | None = None,
+    sources: list[dict[str, Any]] | None = None
+  ) -> dict[str, Any]:
+  """Sohbete yeni mesaj ekler ve sohbetin updated_at zamanını günceller."""
+
+  insert_sql = """
+    INSERT INTO messages (conversation_id, role, content, provider, model, search_mode, sources)
+    VALUES (%s, %s, %s, %s, %s, %s, %s)
+    RETURNING id, conversation_id, role, content, provider, model, search_mode, sources, created_at;
+  """
+
+  touch_sql = "UPDATE conversations SET updated_at = NOW() WHERE id = %s"
+
+  with get_connection() as conn:
+    with conn.cursor() as cur:
+      cur.execute(insert_sql, (conversation_id, role, content, provider, model, search_mode, Jsonb(sources or [])),)
+
+      msg = cur.fetchone()
+      
+      cur.execute(touch_sql, (conversation_id,))
+      return msg
+
