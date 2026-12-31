@@ -1,15 +1,58 @@
 import { useEffect, useRef, useState } from "react";
 import { FileText, FileType, FolderOpen, Loader2, X } from "lucide-react";
-import { askDocuments, deleteDocument, getHealth, listDocuments, uploadDocument, renameDocument } from "./api/docrag";
+
+import {
+  askInConversation,
+  createConversation,
+  deleteConversation,
+  deleteDocument,
+  getConversationMessages,
+  getHealth,
+  getMe,
+  listConversations,
+  listDocuments,
+  logout,
+  renameDocument,
+  updateConversation,
+  uploadDocument,
+} from "./api/docrag";
+
 import ChatHeader from './components/ChatHeader.jsx'
 import Composer from './components/Composer.jsx'
 import DocumentViewer from './components/DocumentViewer.jsx';
 import MessageList from './components/MessageList.jsx';
 import Sidebar from './components/Sidebar.jsx'
+import AuthPage from "./components/AuthPage.jsx";
+
+
+function mapServerMessage(m) {
+  if (m.role == 'user') {
+    return { id: m.id, role: 'user', text: m.content }
+  }
+
+  return {
+    id: m.id,
+    role: 'assistant',
+    answer: m.content,
+    provider: m.provider,
+    model: m.model,
+    searchMode: m.search_mode || 'hybrid',
+    sources: m.sources || []
+  }
+}
+
 
 export default function App() {
 
+  const [user, setUser] = useState(null)
+  const [authChecking, setAuthChecking] = useState(true)
+
   const [documents, setDocuments] = useState([])
+  const [conversations, setConversations] = useState([])
+  const [activeConversationId, setActiveConversationId] = useState(null)
+  const [deletingConvId, setDeletingConvId] = useState(null)
+  const [loadingMessages, setLoadingMessages] = useState(false)
+
   const [health, setHealth] = useState(null)
   const [selectedDocId, setSelectedDocId] = useState(null)
 
@@ -44,21 +87,47 @@ export default function App() {
 
   useEffect(() => {
     if (!notice) return
+
     const timer = setTimeout(() => setNotice(null), 5000)
     return () => clearTimeout(timer)
   }, [notice])
 
-
   useEffect(() => {
-    listDocuments()
-      .then(setDocuments)
-      .catch((err) => setChatError(`Belgeler yüklenemedi: ${err.message}`))
-
     getHealth()
       .then(setHealth)
       .catch(() => { })
 
+    getMe()
+      .then(setUser)
+      .catch(() => setUser(null))
+      .finally(() => setAuthChecking(false))
   }, [])
+
+  useEffect(() => {
+    if (!user) {
+      setDocuments([])
+      setConversations([])
+      setActiveConversationId(null)
+      setMessages([])
+      setSelectedDocId(null)
+      setViewerDocId(null)
+      setActiveSourceKey(null)
+      setViewerOpen(false)
+      setChatError(null)
+      return
+    }
+
+    Promise.all([listDocuments(), listConversations()])
+      .then(([docs, convs]) => {
+        setDocuments(docs)
+        setConversations(convs)
+
+        if (docs.length > 0) {
+          setSelectedDocId((prev) => prev ?? 'all')
+        }
+      })
+      .catch((err) => setChatError(`Veriler yüklenemedi: ${err.message}`))
+  }, [user])
 
   useEffect(() => {
     if (!resizeTarget) return
@@ -92,9 +161,10 @@ export default function App() {
     }
   }, [resizeTarget])
 
-  const activeDoc = typeof selectedDocId === 'number'
-    ? documents.find((d) => d.id === selectedDocId)
+  const activeDoc = selectedDocId != null && selectedDocId != 'all'
+    ? documents.find((d) => d.id == selectedDocId)
     : null
+
   const activeMessage = activeSourceKey ? messages.find((m) => m.id == activeSourceKey.msgId) : null
   const activeHit = activeSourceKey && activeMessage
     ? activeMessage.sources?.[activeSourceKey.citeIndex - 1] ?? null
@@ -109,6 +179,82 @@ export default function App() {
     const docs = await listDocuments()
     setDocuments(docs)
   }
+
+  const handleLogout = async () => {
+    try {
+      await logout()
+    } finally {
+      setUser(null)
+    }
+  }
+
+  const handleNewChat = () => {
+    setActiveConversationId(null)
+    setMessages([])
+    setChatError(null)
+    setActiveSourceKey(null)
+
+    if (selectedDocId == null && documents.length > 0) {
+      setSelectedDocId('all')
+    }
+  }
+
+  const handleSelectConversation = async (conv) => {
+    if (loading) return
+
+    setActiveConversationId(conv.id)
+    setSelectedDocId(conv.document_id ?? 'all')
+    setActiveSourceKey(null)
+    setChatError(null)
+
+    if (conv.document_id) {
+      setViewerDocId(conv.document_id)
+    }
+
+    setLoadingMessages(true)
+
+    try {
+      const rows = await getConversationMessages(conv.id)
+      setMessages(rows.map(mapServerMessage))
+    } catch (err) {
+      setMessages([])
+      setChatError(`Sohbet geçmişi yüklenemedi: ${err.message}`)
+    } finally {
+      setLoadingMessages(false)
+    }
+  }
+
+  const handleRenameConversation = async (convId, newTitle) => {
+    try {
+      const updated = await updateConversation(convId, { title: newTitle })
+      setConversations((prev) => prev.map((c) => (c.id === convId ? updated : c)))
+    } catch (err) {
+      showNotice(err.message || 'Sohbet adı güncellenemedi.', 'error')
+    }
+  }
+
+  const handleDeleteConversation = async (conv) => {
+    if (!window.confirm(`"${conv.title}" sohbeti silinsin mi?`)) return
+
+    setDeletingConvId(conv.id)
+
+    try {
+      await deleteConversation(conv.id)
+      setConversations((prev) => prev.filter((c) => c.id != conv.id))
+      if (activeConversationId == conv.id) {
+        setActiveConversationId(null)
+        setMessages([])
+        setActiveSourceKey(null)
+        setChatError(null)
+      }
+    } catch (err) {
+      showNotice(err.message || 'Sohbet silinemedi.', 'error')
+    } finally {
+      setDeletingConvId(null)
+    }
+
+  }
+
 
   const handleUpload = async (file, title = '') => {
     const res = await uploadDocument(file, title)
@@ -197,10 +343,20 @@ export default function App() {
   const handleSelectDoc = (docId) => {
     setSelectedDocId(docId)
 
-    if (typeof docId === 'number') {
+    if (docId != null && docId != 'all') {
       setViewerDocId(docId)
       setViewerMode('original')
       setActiveSourceKey(null)
+    }
+
+    if (activeConversationId) {
+      const scopeDocId = docId == 'all' ? null : docId
+
+      updateConversation(activeConversationId, { document_id: scopeDocId })
+        .then((updated) => {
+          setConversations((prev) => prev.map((c) => (c.id == updated.id ? updated : c)))
+        })
+        .catch(() => { })
     }
   }
 
@@ -243,30 +399,38 @@ export default function App() {
     setChatError(null)
     if (typeof promptOverride != 'string') setDraft('')
 
-    const userMsg = { id: `u-${Date.now()}`, role: 'user', text: query }
+    const scopeDocId = selectedDocId == 'all' ? null : selectedDocId
+    const tempUserId = `temp-u-${Date.now()}`
 
-    setMessages((prev) => [...prev, userMsg])
+    setMessages((prev) => [...prev, { id: tempUserId, role: 'user', text: query }])
     setLoading(true)
 
     try {
-      const res = await askDocuments({
+      let convId = activeConversationId
+      if (!convId) {
+        const created = await createConversation({ documentId: scopeDocId })
+        convId = created.id
+        setActiveConversationId(convId)
+        setConversations((prev) => [created, ...prev])
+      }
+
+      const res = await askInConversation(convId, {
         query,
-        documentId: selectedDocId === 'all' ? null : selectedDocId,
+        documentId: scopeDocId,
         searchMode,
         provider: provider || null
       })
 
-      const assistantMsg = {
-        id: `a-${Date.now()}`,
-        role: 'assistant',
-        answer: res.answer,
-        provider: res.provider,
-        model: res.model,
-        searchMode,
-        sources: res.sources || []
-      }
+      setConversations((prev) => [
+        res.conversation,
+        ...prev.filter((c) => c.id != res.conversation.id),
+      ])
 
-      setMessages((prev) => [...prev, assistantMsg])
+      setMessages((prev) => [
+        ...prev.filter((m) => m.id != tempUserId),
+        mapServerMessage(res.user_message),
+        mapServerMessage(res.assistant_message)
+      ])
     } catch (err) {
       setChatError(err.message || 'Yanıt alınamadı.')
     } finally {
@@ -274,13 +438,28 @@ export default function App() {
     }
   }
 
+  const activeConversation = conversations.find((c) => c.id === activeConversationId) || null
   const hasScope = selectedDocId !== null
-  const isEmptyChat = messages.length === 0 && !loading && !chatError
-  const headerTitle = activeDoc
-    ? activeDoc.title
-    : selectedDocId === 'all'
-      ? 'Tüm belgeler'
-      : ''
+  const isEmptyChat = messages.length === 0 && !loading && !loadingMessages && !chatError
+  const headerTitle = activeConversation
+    ? activeConversation.title
+    : activeDoc
+      ? activeDoc.title
+      : selectedDocId === 'all'
+        ? 'Tüm belgeler'
+        : ''
+
+  if (authChecking) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-bg text-muted">
+        <Loader2 className="size-5 animate-spin" />
+      </div>
+    )
+  }
+
+  if (!user) {
+    return <AuthPage onSuccess={setUser} />
+  }
 
   return (
     <div
@@ -294,6 +473,15 @@ export default function App() {
         <>
           <Sidebar
             width={sidebarWidth}
+            user={user}
+            onLogout={handleLogout}
+            conversations={conversations}
+            activeConversationId={activeConversationId}
+            onNewChat={handleNewChat}
+            onSelectConversation={handleSelectConversation}
+            onRenameConversation={handleRenameConversation}
+            onDeleteConversation={handleDeleteConversation}
+            deletingConvId={deletingConvId}
             documents={documents}
             selectedDocId={selectedDocId}
             onSelectDoc={handleSelectDoc}
@@ -310,14 +498,12 @@ export default function App() {
             aria-orientation="vertical"
             aria-label="Sol panel genişliğini ayarla"
             onMouseDown={() => setResizeTarget('sidebar')}
-            className={`w-1 shrink-0 cursor-col-resize relative group transition-colors ${
-              resizeTarget === 'sidebar' ? 'bg-accent-soft' : 'bg-border'
-            }`}
+            className={`w-1 shrink-0 cursor-col-resize relative group transition-colors ${resizeTarget === 'sidebar' ? 'bg-accent-soft' : 'bg-border'
+              }`}
           >
             <div
-              className={`absolute inset-y-0 left-1/2 -translate-x-1/2 w-0.5 bg-accent transition-opacity ${
-                resizeTarget === 'sidebar' ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
-              }`}
+              className={`absolute inset-y-0 left-1/2 -translate-x-1/2 w-0.5 bg-accent transition-opacity ${resizeTarget === 'sidebar' ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                }`}
             />
           </div>
         </>
@@ -401,7 +587,7 @@ export default function App() {
             <>
               <MessageList
                 messages={messages}
-                loading={loading}
+                loading={loading || loadingMessages}
                 error={chatError}
                 activeSourceKey={activeSourceKey}
                 onSelectSource={handleSelectSource}
