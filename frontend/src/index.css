@@ -56,3 +56,20 @@
     transform: translateY(0);
   }
 }
+
+.docrag-docx-host .docrag-docx-wrapper {
+  background: transparent !important;
+  padding: 0 !important;
+  align-items: stretch !important;
+}
+
+.docrag-docx-host .docrag-docx-wrapper > section.docrag-docx {
+  width: 100% !important;
+  min-height: auto !important;
+  padding: 1.5rem 1.75rem !important;
+  margin-bottom: 1rem !important;
+  border-radius: 0.75rem;
+  background: var(--color-paper);
+  box-shadow: 0 2px 18px rgba(28, 27, 24, 0.06) !important;
+  overflow-wrap: anywhere;
+}

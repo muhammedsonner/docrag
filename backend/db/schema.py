@@ -13,7 +13,7 @@ def reset_db() -> None:
     with conn.cursor() as cur:
       cur.execute(
         """
-          DROP TABLE IF EXISTS messages, conversations, chunks, documents, users CASCADE;
+          DROP TABLE IF EXISTS messages, conversation_documents, conversations, chunks, documents, users CASCADE;
         """
         )
 
@@ -86,6 +86,24 @@ def init_db() -> None:
 
 
   CREATE INDEX IF NOT EXISTS idx_conversations_user_updated ON conversations (user_id, updated_at DESC);
+
+
+  CREATE TABLE IF NOT EXISTS conversation_documents (
+    conversation_id UUID NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+    document_id UUID NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    added_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (conversation_id, document_id)
+  );
+
+
+  CREATE INDEX IF NOT EXISTS idx_conversation_documents_doc_id ON conversation_documents (document_id);
+
+
+  INSERT INTO conversation_documents (conversation_id, document_id)
+  SELECT id, document_id
+  FROM conversations
+  WHERE document_id IS NOT NULL
+  ON CONFLICT DO NOTHING;
 
 
   CREATE TABLE IF NOT EXISTS messages(

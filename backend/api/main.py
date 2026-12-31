@@ -30,6 +30,7 @@ from backend.api.schemas import (
     AskRequest,
     AskResponse,
     ConversationCreateRequest,
+    ConversationAddDocumentsRequest,
     ConversationUpdateRequest,
     ConversationOut,
     MessageOut,
@@ -47,9 +48,11 @@ from backend.db import (
     get_document_chunks,
     get_document_file,
     document_exists_for_user,
+    documents_exist_for_user,
     create_conversation,
     list_conversations,
     get_conversation,
+    add_documents_to_conversation,
     update_conversation,
     delete_conversation,
     list_messages,
@@ -246,6 +249,22 @@ def search_documents(request: Request, payload: SearchRequest, current_user: dic
     return SearchResponse(query=payload.query, count=len(hits), results=hits)
 
 
+def _is_rate_limit_error(exc: Exception) -> bool:
+    text = str(exc).lower()
+    markers = (
+        "429",
+        "rate limit",
+        "rate_limit",
+        "too many requests",
+        "quota",
+        "resource_exhausted",
+        "rpm",
+        "rpd",
+        "tpm",
+    )
+    return any(marker in text for marker in markers)
+
+
 @app.post("/api/ask", response_model=AskResponse)
 def ask_documents(request: Request, payload: AskRequest, current_user: dict[str, Any] = Depends(get_current_user)) -> AskResponse:
     rag: RAGService = request.app.state.rag
@@ -267,6 +286,11 @@ def ask_documents(request: Request, payload: AskRequest, current_user: dict[str,
             model=payload.model,
         )
     except Exception as exc:
+        if _is_rate_limit_error(exc):
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=f"Model istek limiti (RPM/RPD) aşıldı: {exc}",
+            ) from exc
         raise HTTPException(status_code=502, detail=f"LLM hatası: {exc}") from exc
 
     return AskResponse(
@@ -287,15 +311,38 @@ def get_conversations(current_user: dict[str, Any] = Depends(get_current_user)) 
 
 @app.post("/api/conversations", response_model=ConversationOut, status_code=status.HTTP_201_CREATED)
 def start_conversation(payload: ConversationCreateRequest, current_user: dict[str, Any] = Depends(get_current_user)) -> ConversationOut:
-    if payload.document_id is not None and not document_exists_for_user(current_user["id"], payload.document_id):
+    requested_doc_ids = (
+        list(dict.fromkeys(payload.document_ids))
+        if payload.document_ids
+        else ([payload.document_id] if payload.document_id is not None else [])
+    )
+
+    if requested_doc_ids and not documents_exist_for_user(current_user["id"], requested_doc_ids):
         raise HTTPException(status_code=404, detail="Belge bulunamadı")
 
     conv = create_conversation(
         user_id=current_user["id"],
-        document_id=payload.document_id,
+        document_ids=requested_doc_ids,
         title=payload.title or "Yeni sohbet",
     )
     return ConversationOut(**conv)
+
+
+@app.post("/api/conversations/{conversation_id}/documents", response_model=ConversationOut)
+def attach_conversation_documents(
+    conversation_id: UUID,
+    payload: ConversationAddDocumentsRequest,
+    current_user: dict[str, Any] = Depends(get_current_user),
+) -> ConversationOut:
+    user_id: UUID = current_user["id"]
+    if not documents_exist_for_user(user_id, payload.document_ids):
+        raise HTTPException(status_code=404, detail="Belge bulunamadı.")
+
+    updated = add_documents_to_conversation(user_id, conversation_id, payload.document_ids)
+    if updated is None:
+        raise HTTPException(status_code=404, detail="Sohbet bulunamadı.")
+
+    return ConversationOut(**updated)
 
 
 @app.get("/api/conversations/{conversation_id}/messages", response_model=list[MessageOut])
@@ -361,25 +408,29 @@ def ask_in_conversation(
     if conv is None:
         raise HTTPException(status_code=404, detail="Sohbet bulunamadı.")
 
-    if payload.document_id is not None and not document_exists_for_user(user_id, payload.document_id):
-        raise HTTPException(status_code=404, detail="Belge bulunamadı.")
-
-    scope_doc_id = payload.document_id if payload.document_id is not None else conv["document_id"]
+    if payload.target_document_ids:
+        target_ids = list(dict.fromkeys(payload.target_document_ids))
+        if not documents_exist_for_user(user_id, target_ids):
+            raise HTTPException(status_code=404, detail="Hedef belge bulunamadı.")
+        scope_doc_ids: list[UUID] | None = target_ids
+    elif payload.document_id is not None:
+        if not document_exists_for_user(user_id, payload.document_id):
+            raise HTTPException(status_code=404, detail="Belge bulunamadı.")
+        scope_doc_ids = [payload.document_id]
+    else:
+        conv_doc_ids = list(conv.get("document_ids") or [])
+        if not conv_doc_ids and conv.get("document_id") is not None:
+            conv_doc_ids = [conv["document_id"]]
+        scope_doc_ids = conv_doc_ids if conv_doc_ids else None
 
     rag: RAGService = request.app.state.rag
     llm: LLMService = request.app.state.llm
-
-    user_msg = add_message(
-        conversation_id=conversation_id,
-        role="user",
-        content=payload.query
-    )
 
     hits = rag.search(
         user_id=user_id,
         query=payload.query,
         top_k=payload.top_k,
-        document_id=scope_doc_id,
+        document_ids=scope_doc_ids,
         mode=payload.search_mode
     )
 
@@ -391,9 +442,20 @@ def ask_in_conversation(
             model=payload.model
         )
     except Exception as exc:
+        if _is_rate_limit_error(exc):
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=f"Model istek limiti (RPM/RPD) aşıldı: {exc}",
+            ) from exc
         raise HTTPException(status_code=502, detail=f"LLM hatası: {exc}") from exc
 
     serialized_sources = [SearchHit(**h).model_dump(mode="json") for h in hits]
+
+    user_msg = add_message(
+        conversation_id=conversation_id,
+        role="user",
+        content=payload.query
+    )
 
     assistant_msg = add_message(
         conversation_id=conversation_id,

@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
+import { Highlight, Prism } from 'prism-react-renderer'
 import { Check, Code2, Copy, WrapText } from 'lucide-react'
 
 const LANG_LABELS = {
@@ -22,93 +23,92 @@ const LANG_LABELS = {
   yaml: 'YAML',
   yml: 'YAML',
   html: 'HTML',
+  xml: 'XML',
   css: 'CSS',
   c: 'C',
   cpp: 'C++',
+  'c++': 'C++',
   cs: 'C#',
+  csharp: 'C#',
   java: 'Java',
   go: 'Go',
+  kotlin: 'Kotlin',
+  kt: 'Kotlin',
+  swift: 'Swift',
+  graphql: 'GraphQL',
   md: 'Markdown',
   markdown: 'Markdown',
   text: 'Metin',
   plaintext: 'Metin',
 }
 
-const KEYWORDS = new Set([
-  'async', 'await', 'break', 'case', 'catch', 'class', 'const', 'continue',
-  'def', 'default', 'del', 'do', 'elif', 'else', 'enum', 'export', 'extends',
-  'false', 'False', 'finally', 'fn', 'for', 'from', 'function', 'if', 'impl',
-  'import', 'in', 'interface', 'is', 'lambda', 'let', 'loop', 'match', 'mod',
-  'mut', 'new', 'nil', 'None', 'not', 'null', 'or', 'and', 'pass', 'pub',
-  'raise', 'ref', 'return', 'self', 'Self', 'static', 'struct', 'super',
-  'switch', 'this', 'throw', 'trait', 'true', 'True', 'try', 'type', 'typeof',
-  'undefined', 'use', 'var', 'void', 'where', 'while', 'with', 'yield',
-  'SELECT', 'FROM', 'WHERE', 'INSERT', 'INTO', 'VALUES', 'UPDATE', 'SET',
-  'DELETE', 'CREATE', 'TABLE', 'INDEX', 'JOIN', 'LEFT', 'RIGHT', 'INNER',
-  'OUTER', 'ON', 'AS', 'ORDER', 'BY', 'GROUP', 'LIMIT', 'RETURNING', 'AND',
-  'OR', 'NOT', 'NULL', 'PRIMARY', 'KEY', 'REFERENCES', 'CASCADE', 'DEFAULT',
-  'WITH', 'CASE', 'WHEN', 'THEN', 'END',
-])
-
-const TOKEN_REGEX =
-  /(\/\/[^\n]*|#\[[^\]]*\]|#[^\n]*|--[^\n]*|\/\*[\s\S]*?\*\/|"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\b\d+(?:\.\d+)?\b|\b[A-Za-z_][A-Za-z0-9_]*\b)/g
-
-function highlightCode(code) {
-  const tokens = []
-  let lastIndex = 0
-  let match
-
-  TOKEN_REGEX.lastIndex = 0
-  while ((match = TOKEN_REGEX.exec(code)) !== null) {
-    if (match.index > lastIndex) {
-      tokens.push({ type: 'plain', value: code.slice(lastIndex, match.index) })
-    }
-
-    const val = match[0]
-    let type = 'plain'
-
-    if (val.startsWith('#[')) {
-      type = 'attr'
-    } else if (
-      val.startsWith('//') ||
-      val.startsWith('#') ||
-      val.startsWith('--') ||
-      val.startsWith('/*')
-    ) {
-      type = 'comment'
-    } else if (
-      val.startsWith('"') ||
-      val.startsWith("'") ||
-      val.startsWith('`')
-    ) {
-      type = 'string'
-    } else if (/^\d/.test(val)) {
-      type = 'number'
-    } else if (KEYWORDS.has(val)) {
-      type = 'keyword'
-    } else if (/^[A-Z][A-Za-z0-9_]*$/.test(val) && val.length > 1) {
-      type = 'type'
-    }
-
-    tokens.push({ type, value: val })
-    lastIndex = TOKEN_REGEX.lastIndex
-  }
-
-  if (lastIndex < code.length) {
-    tokens.push({ type: 'plain', value: code.slice(lastIndex) })
-  }
-
-  return tokens
+const LANG_ALIASES = {
+  rs: 'rust',
+  'c++': 'cpp',
+  cs: 'clike',
+  csharp: 'clike',
+  java: 'clike',
+  sh: 'clike',
+  bash: 'clike',
+  shell: 'clike',
+  ps1: 'clike',
+  powershell: 'clike',
 }
 
-const TOKEN_CLASSES = {
-  plain: 'text-[#eceae4]',
-  comment: 'text-[#84998d] italic',
-  string: 'text-[#e5c07b]',
-  keyword: 'text-[#d4a5e8]',
-  type: 'text-[#7ec8b8]',
-  number: 'text-[#e49d76]',
-  attr: 'text-[#d8c78a]',
+// Konsept A'ya özel sıcak koyu mürekkep Prism teması
+const DOCRAG_DARK_THEME = {
+  plain: {
+    color: '#eceae4',
+    backgroundColor: '#1e211f',
+  },
+  styles: [
+    {
+      types: ['comment', 'prolog', 'doctype', 'cdata'],
+      style: { color: '#84998d', fontStyle: 'italic' },
+    },
+    {
+      types: ['punctuation', 'operator'],
+      style: { color: '#b4bcb7' },
+    },
+    {
+      types: ['string', 'attr-value', 'char', 'regex', 'template-string'],
+      style: { color: '#e5c07b' },
+    },
+    {
+      types: ['keyword', 'atrule', 'selector', 'important'],
+      style: { color: '#d4a5e8' },
+    },
+    {
+      types: ['function', 'function-variable', 'method'],
+      style: { color: '#9cc4e8' },
+    },
+    {
+      types: ['class-name', 'builtin', 'maybe-class-name', 'namespace', 'tag'],
+      style: { color: '#7ec8b8' },
+    },
+    {
+      types: ['number', 'boolean', 'constant', 'symbol'],
+      style: { color: '#e49d76' },
+    },
+    {
+      types: ['attr-name', 'property', 'variable', 'parameter'],
+      style: { color: '#d8c78a' },
+    },
+    {
+      types: ['deleted'],
+      style: { color: '#e08b8b' },
+    },
+    {
+      types: ['inserted'],
+      style: { color: '#88b9a5' },
+    },
+  ],
+}
+
+function resolvePrismLanguage(normalizedLang) {
+  if (!normalizedLang) return 'plain'
+  const mapped = LANG_ALIASES[normalizedLang] || normalizedLang
+  return Prism.languages[mapped] ? mapped : 'plain'
 }
 
 export default function CodeBlock({ language = '', code = '' }) {
@@ -116,9 +116,10 @@ export default function CodeBlock({ language = '', code = '' }) {
   const [wrapped, setWrapped] = useState(false)
 
   const normalizedLang = language.trim().toLowerCase()
-  const langLabel = LANG_LABELS[normalizedLang] || (normalizedLang ? normalizedLang.toUpperCase() : 'Kod')
-
-  const tokens = useMemo(() => highlightCode(code), [code])
+  const langLabel =
+    LANG_LABELS[normalizedLang] ||
+    (normalizedLang ? normalizedLang.toUpperCase() : 'Kod')
+  const prismLang = resolvePrismLanguage(normalizedLang)
 
   const handleCopy = async () => {
     try {
@@ -173,20 +174,37 @@ export default function CodeBlock({ language = '', code = '' }) {
         </div>
       </div>
 
-      {/* Kod içeriği */}
-      <pre
-        className={`px-4 py-3.5 text-[13px] leading-[1.65] font-mono ${
-          wrapped ? 'whitespace-pre-wrap break-words' : 'overflow-x-auto whitespace-pre'
-        }`}
+      {/* Kod içeriği (prism-react-renderer) */}
+      <Highlight
+        prism={Prism}
+        theme={DOCRAG_DARK_THEME}
+        code={code}
+        language={prismLang}
       >
-        <code>
-          {tokens.map((tok, i) => (
-            <span key={i} className={TOKEN_CLASSES[tok.type]}>
-              {tok.value}
-            </span>
-          ))}
-        </code>
-      </pre>
+        {({ tokens, getLineProps, getTokenProps }) => (
+          <pre
+            className={`px-4 py-3.5 text-[13px] leading-[1.65] font-mono bg-[#1e211f] text-[#eceae4] ${
+              wrapped
+                ? 'whitespace-pre-wrap break-words'
+                : 'overflow-x-auto whitespace-pre'
+            }`}
+          >
+            <code>
+              {tokens.map((line, lineIndex) => {
+                const lineProps = getLineProps({ line })
+                return (
+                  <div key={lineIndex} {...lineProps}>
+                    {line.map((token, tokenIndex) => {
+                      const tokenProps = getTokenProps({ token })
+                      return <span key={tokenIndex} {...tokenProps} />
+                    })}
+                  </div>
+                )
+              })}
+            </code>
+          </pre>
+        )}
+      </Highlight>
     </div>
   )
 }

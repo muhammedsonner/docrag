@@ -28,6 +28,7 @@ desktop.ini
 
 # Logs, data & local caches
 data/
+docs/
 *.log
 .hf_cache/
 *.safetensors

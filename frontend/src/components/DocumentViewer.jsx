@@ -1,57 +1,132 @@
 import { useEffect, useRef, useState } from 'react'
+import { renderAsync } from 'docx-preview'
 import { Download, FileText, Loader2, PanelRightClose } from 'lucide-react'
-import { getDocumentChunks, getDocumentFileUrl } from '../api/docrag.js'
+import { getDocumentFileUrl } from '../api/docrag.js'
+import { useDocumentChunks } from '../hooks/useDocuments.js'
+import { useUiStore } from '../stores/useUiStore.js'
 
-export default function DocumentViewer({
-  width,
-  doc,
-  viewMode,
-  onViewModeChange,
-  highlightedChunkIndex,
-  activeHit,
-  isResizing,
-  onClose,
-}) {
-  const [chunks, setChunks] = useState([])
-  const [loadingChunks, setLoadingChunks] = useState(false)
-  const [chunkError, setChunkError] = useState(null)
-  const chunkRefs = useRef({})
+function DocxPreview({ doc, onFallbackToText }) {
+  const containerRef = useRef(null)
+  const [status, setStatus] = useState('loading') // 'loading' | 'ready' | 'error'
+  const [errorMsg, setErrorMsg] = useState(null)
 
-  const docId = doc?.id ?? null
-  const isPdf = doc?.filename?.toLowerCase().endsWith('.pdf') ?? false
-  const hasFile = Boolean(doc?.has_file)
-
-  // Belge değiştiğinde tüm chunk'ları çek
   useEffect(() => {
-    if (!docId) {
-      setChunks([])
-      setChunkError(null)
-      return
-    }
+    if (!doc?.id) return
 
-    let cancelled = false
-    setLoadingChunks(true)
-    setChunkError(null)
+    const controller = new AbortController()
+    let active = true
 
-    getDocumentChunks(docId)
-      .then((data) => {
-        if (!cancelled) setChunks(data)
+    fetch(getDocumentFileUrl(doc.id), {
+      credentials: 'include',
+      signal: controller.signal,
+    })
+      .then((res) => {
+        if (!res.ok) {
+          throw new Error(`Dosya alınamadı (${res.status})`)
+        }
+        return res.blob()
+      })
+      .then(async (blob) => {
+        if (!active || !containerRef.current) return
+        containerRef.current.innerHTML = ''
+        await renderAsync(blob, containerRef.current, undefined, {
+          inWrapper: true,
+          ignoreWidth: true,
+          ignoreHeight: true,
+          breakPages: true,
+          useBase64URL: true,
+          className: 'docrag-docx',
+        })
+        if (active) setStatus('ready')
       })
       .catch((err) => {
-        if (!cancelled) setChunkError(err.message || 'Belge metni yüklenemedi.')
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingChunks(false)
+        if (!active || err.name === 'AbortError') return
+        setErrorMsg(err.message || 'DOCX önizlemesi oluşturulamadı.')
+        setStatus('error')
       })
 
     return () => {
-      cancelled = true
+      active = false
+      controller.abort()
     }
-  }, [docId])
+  }, [doc?.id])
+
+  if (status === 'error') {
+    return (
+      <div className="flex-1 flex items-center justify-center p-6">
+        <div className="max-w-xs text-center space-y-3 bg-paper rounded-xl p-6 border border-border">
+          <p className="text-[13.5px] font-medium text-ink">{doc.title}</p>
+          <p className="text-[12.5px] text-muted leading-relaxed">
+            {errorMsg || 'DOCX önizlenemedi.'} Dosyayı indirebilir veya Metin
+            sekmesinden okuyabilirsin.
+          </p>
+          <div className="flex items-center justify-center gap-2 pt-1">
+            <a
+              href={getDocumentFileUrl(doc.id, true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-on-accent text-[12px] font-medium transition-colors"
+            >
+              <Download className="size-3.5" />
+              İndir
+            </a>
+            <button
+              type="button"
+              onClick={onFallbackToText}
+              className="px-3 py-1.5 rounded-lg border border-border hover:bg-bg text-[12px] text-ink-soft cursor-pointer transition-colors"
+            >
+              Metin görünümü
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="relative flex-1 min-h-0 overflow-auto bg-viewer">
+      {status === 'loading' && (
+        <div className="absolute inset-0 z-10 flex items-center justify-center gap-2 bg-viewer/90 text-[13px] text-muted">
+          <Loader2 className="size-4 animate-spin text-accent" />
+          <span>DOCX önizleme hazırlanıyor…</span>
+        </div>
+      )}
+      <div ref={containerRef} className="docrag-docx-host p-4 min-h-full" />
+    </div>
+  )
+}
+
+export default function DocumentViewer({
+  doc,
+  highlightedChunkIndex,
+  activeHit,
+  isResizing,
+}) {
+  const width = useUiStore((s) => s.viewerWidth)
+  const viewMode = useUiStore((s) => s.viewerMode)
+  const setViewerMode = useUiStore((s) => s.setViewerMode)
+  const closeViewer = useUiStore((s) => s.closeViewer)
+
+  const chunkRefs = useRef({})
+
+  const docId = doc?.id ?? null
+  const lowerName = doc?.filename?.toLowerCase() ?? ''
+  const isPdf = lowerName.endsWith('.pdf')
+  const isDocx = lowerName.endsWith('.docx')
+  const hasFile = Boolean(doc?.has_file)
+
+  const {
+    data: chunks = [],
+    isPending: loadingChunks,
+    isError: isChunkError,
+    error: chunkErrorObj,
+  } = useDocumentChunks(docId, viewMode === 'text')
 
   // Metin modunda ilgili chunk'a kaydır
   useEffect(() => {
-    if (viewMode !== 'text' || highlightedChunkIndex === null || highlightedChunkIndex === undefined) {
+    if (
+      viewMode !== 'text' ||
+      highlightedChunkIndex === null ||
+      highlightedChunkIndex === undefined
+    ) {
       return
     }
     const el = chunkRefs.current[highlightedChunkIndex]
@@ -82,21 +157,23 @@ export default function DocumentViewer({
             <div className="inline-flex rounded-md bg-bg p-0.5 border border-border">
               <button
                 type="button"
-                onClick={() => onViewModeChange('original')}
-                className={`px-2 py-0.5 rounded text-[11px] font-medium cursor-pointer transition-colors ${viewMode === 'original'
-                  ? 'bg-paper text-accent-ink'
-                  : 'text-muted hover:text-ink'
-                  }`}
+                onClick={() => setViewerMode('original')}
+                className={`px-2 py-0.5 rounded text-[11px] font-medium cursor-pointer transition-colors ${
+                  viewMode === 'original'
+                    ? 'bg-paper text-accent-ink'
+                    : 'text-muted hover:text-ink'
+                }`}
               >
                 Orijinal
               </button>
               <button
                 type="button"
-                onClick={() => onViewModeChange('text')}
-                className={`px-2 py-0.5 rounded text-[11px] font-medium cursor-pointer transition-colors ${viewMode === 'text'
-                  ? 'bg-paper text-accent-ink'
-                  : 'text-muted hover:text-ink'
-                  }`}
+                onClick={() => setViewerMode('text')}
+                className={`px-2 py-0.5 rounded text-[11px] font-medium cursor-pointer transition-colors ${
+                  viewMode === 'text'
+                    ? 'bg-paper text-accent-ink'
+                    : 'text-muted hover:text-ink'
+                }`}
               >
                 Metin
               </button>
@@ -116,7 +193,7 @@ export default function DocumentViewer({
 
           <button
             type="button"
-            onClick={onClose}
+            onClick={closeViewer}
             title="Paneli kapat"
             aria-label="Belge panelini kapat"
             className="p-1 rounded text-ink-soft hover:bg-border/70 transition-colors cursor-pointer"
@@ -131,7 +208,8 @@ export default function DocumentViewer({
         <div className="flex-1 flex items-center justify-center text-center px-6">
           <p className="text-[13px] text-muted leading-relaxed max-w-xs">
             Sol panelden bir belge seç veya cevaptaki{' '}
-            <span className="font-mono text-accent-ink">[1]</span> etiketine tıkla.
+            <span className="font-mono text-accent-ink">[1]</span> etiketine
+            tıkla.
           </p>
         </div>
       ) : viewMode === 'original' ? (
@@ -140,13 +218,22 @@ export default function DocumentViewer({
             <iframe
               src={getDocumentFileUrl(doc.id)}
               title={doc.title}
-              className={`w-full h-full border-0 bg-paper ${isResizing ? 'pointer-events-none' : ''
-                }`}
+              className={`w-full h-full border-0 bg-paper ${
+                isResizing ? 'pointer-events-none' : ''
+              }`}
+            />
+          ) : hasFile && isDocx ? (
+            <DocxPreview
+              key={doc.id}
+              doc={doc}
+              onFallbackToText={() => setViewerMode('text')}
             />
           ) : (
             <div className="flex-1 flex items-center justify-center p-6">
               <div className="max-w-xs text-center space-y-3 bg-paper rounded-xl p-6 border border-border">
-                <p className="text-[13.5px] font-medium text-ink">{doc.title}</p>
+                <p className="text-[13.5px] font-medium text-ink">
+                  {doc.title}
+                </p>
                 <p className="text-[12.5px] text-muted leading-relaxed">
                   {hasFile
                     ? 'Tarayıcı bu dosya türünü doğrudan çizemiyor. İndirebilir veya Metin sekmesinden vurgulu okuyabilirsin.'
@@ -164,7 +251,7 @@ export default function DocumentViewer({
                   )}
                   <button
                     type="button"
-                    onClick={() => onViewModeChange('text')}
+                    onClick={() => setViewerMode('text')}
                     className="px-3 py-1.5 rounded-lg border border-border hover:bg-bg text-[12px] text-ink-soft cursor-pointer transition-colors"
                   >
                     Metin görünümü
@@ -181,9 +268,9 @@ export default function DocumentViewer({
               <Loader2 className="size-4 animate-spin text-accent" />
               <span>Belge yükleniyor…</span>
             </div>
-          ) : chunkError ? (
+          ) : isChunkError ? (
             <div className="rounded-xl bg-danger-soft px-4 py-3 text-[13px] text-danger">
-              {chunkError}
+              {chunkErrorObj?.message || 'Belge metni yüklenemedi.'}
             </div>
           ) : (
             <div className="rounded-xl bg-paper p-6 min-h-full space-y-4 shadow-[0_2px_18px_rgba(28,27,24,0.06)]">
@@ -208,15 +295,17 @@ export default function DocumentViewer({
                     ref={(el) => {
                       chunkRefs.current[chunk.chunk_index] = el
                     }}
-                    className={`rounded-lg px-4 py-3 border-l-[3px] transition-colors ${isActive
-                      ? 'bg-accent-soft border-accent'
-                      : 'bg-transparent border-transparent'
-                      }`}
+                    className={`rounded-lg px-4 py-3 border-l-[3px] transition-colors ${
+                      isActive
+                        ? 'bg-accent-soft border-accent'
+                        : 'bg-transparent border-transparent'
+                    }`}
                   >
                     {sectionText && (
                       <p
-                        className={`text-[11.5px] font-medium mb-1 ${isActive ? 'text-accent-ink' : 'text-muted'
-                          }`}
+                        className={`text-[11.5px] font-medium mb-1 ${
+                          isActive ? 'text-accent-ink' : 'text-muted'
+                        }`}
                       >
                         {sectionText}
                       </p>
@@ -234,12 +323,13 @@ export default function DocumentViewer({
                         <>
                           <span>·</span>
                           <span>sim {activeHit.similarity.toFixed(3)}</span>
-                          {activeHit.rrf_score !== null && activeHit.rrf_score !== undefined && (
-                            <>
-                              <span>·</span>
-                              <span>rrf {activeHit.rrf_score.toFixed(3)}</span>
-                            </>
-                          )}
+                          {activeHit.rrf_score !== null &&
+                            activeHit.rrf_score !== undefined && (
+                              <>
+                                <span>·</span>
+                                <span>rrf {activeHit.rrf_score.toFixed(3)}</span>
+                              </>
+                            )}
                         </>
                       )}
                     </div>

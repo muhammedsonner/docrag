@@ -108,6 +108,7 @@ class RAGService:
       query: str,
       top_k: int | None = None,
       document_id: UUID | None = None,
+      document_ids: list[UUID] | None = None,
       mode: str = "hybrid"
     ) -> list[dict[str, Any]]:
     """Kullanıcı sorusunu hybrid (vektör + FTS + RRF) veya yalnızca vektör ile arar."""
@@ -120,7 +121,8 @@ class RAGService:
         user_id=user_id,
         query_embedding=query_emb,
         top_k=k,
-        document_id=document_id
+        document_id=document_id,
+        document_ids=document_ids,
       )
 
     return search_hybrid_chunks(
@@ -128,5 +130,6 @@ class RAGService:
       query_text=query,
       query_embedding=query_emb, 
       top_k=k, 
-      document_id=document_id
+      document_id=document_id,
+      document_ids=document_ids,
     )

@@ -1,15 +1,26 @@
-import { useState } from "react";
+import { useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
-import { login, register } from "../api/docrag";
+import { useLocation, useNavigate } from 'react-router-dom'
+import { useLogin, useRegister } from '../hooks/useAuth.js'
 
-export default function AuthPage({ onSuccess }) {
-  const [mode, setMode] = useState('login') // 'login' | 'register' 
-
+export default function AuthPage() {
+  const [mode, setMode] = useState('login') // 'login' | 'register'
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState(null)
+
+  const navigate = useNavigate()
+  const location = useLocation()
+  const loginMutation = useLogin()
+  const registerMutation = useRegister()
+
+  const submitting = loginMutation.isPending || registerMutation.isPending
+
+  useEffect(() => {
+    document.title =
+      mode === 'register' ? 'Kayıt ol · docrag' : 'Giriş yap · docrag'
+  }, [mode])
 
   const switchMode = (nextMode) => {
     setMode(nextMode)
@@ -18,29 +29,34 @@ export default function AuthPage({ onSuccess }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-
     if (submitting) return
 
     setError(null)
-    setSubmitting(true)
 
     try {
-      const user =
-        mode == 'register'
-          ? await register({ email: email.trim(), fullName: fullName.trim(), password })
-          : await login({ email: email.trim(), password })
+      if (mode === 'register') {
+        await registerMutation.mutateAsync({
+          email: email.trim(),
+          fullName: fullName.trim(),
+          password,
+        })
+      } else {
+        await loginMutation.mutateAsync({
+          email: email.trim(),
+          password,
+        })
+      }
 
-      onSuccess(user)
+      const fromPath = location.state?.from?.pathname
+      const target = fromPath && fromPath !== '/login' ? fromPath : '/'
+      navigate(target, { replace: true })
     } catch (err) {
       setError(err.message || 'İşlem başarısız oldu.')
-    } finally {
-      setSubmitting(false)
     }
   }
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-bg text-ink px-4">
-
       <div className="w-full max-w-95 rounded-2xl bg-surface border border-border p-7 shadow-[0_8px_30px_rgba(30,28,24,0.05)]">
         {/* Marka */}
         <div className="text-center mb-6">
@@ -57,11 +73,11 @@ export default function AuthPage({ onSuccess }) {
           <button
             type="button"
             onClick={() => switchMode('login')}
-            className={`py-1.5 rounded-lg transition-colors cursor-pointer
-              ${mode == 'login'
+            className={`py-1.5 rounded-lg transition-colors cursor-pointer ${
+              mode === 'login'
                 ? 'bg-paper text-ink font-medium shadow-xs'
                 : 'text-muted hover:text-ink'
-              }`}
+            }`}
           >
             Giriş yap
           </button>
@@ -69,21 +85,22 @@ export default function AuthPage({ onSuccess }) {
           <button
             type="button"
             onClick={() => switchMode('register')}
-            className={`py-1.5 rounded-lg transition-colors cursor-pointer
-              ${mode == 'register'
+            className={`py-1.5 rounded-lg transition-colors cursor-pointer ${
+              mode === 'register'
                 ? 'bg-paper text-ink font-medium shadow-xs'
                 : 'text-muted hover:text-ink'
-              }`}
+            }`}
           >
             Kayıt ol
           </button>
-
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-3.5">
-          {mode == 'register' && (
+          {mode === 'register' && (
             <div>
-              <label className="block text-[12px] font-medium text-ink-soft mb-1">Ad soyad</label>
+              <label className="block text-[12px] font-medium text-ink-soft mb-1">
+                Ad soyad
+              </label>
               <input
                 type="text"
                 required
@@ -91,38 +108,38 @@ export default function AuthPage({ onSuccess }) {
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="Ad Soyad"
-                className="w-full rounded-xl bg-paper border border-border px-3.5 py-2.5 text-[13.5px] text-ink
-                  placeholder:text-muted/70 outline-none focus:border-accent transition-colors"
+                className="w-full rounded-xl bg-paper border border-border px-3.5 py-2.5 text-[13.5px] text-ink placeholder:text-muted/70 outline-none focus:border-accent transition-colors"
               />
             </div>
           )}
 
           <div>
-            <label className="block text-[12px] font-medium text-ink-soft mb-1">E-posta</label>
+            <label className="block text-[12px] font-medium text-ink-soft mb-1">
+              E-posta
+            </label>
             <input
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="ornek@eposta.com"
-              className="w-full rounded-xl bg-paper border border-border px-3.5 py-2.5 text-[13.5px] text-ink
-                placeholder:text-muted/70 outline-none focus:border-accent transition-colors"
+              className="w-full rounded-xl bg-paper border border-border px-3.5 py-2.5 text-[13.5px] text-ink placeholder:text-muted/70 outline-none focus:border-accent transition-colors"
             />
           </div>
 
           <div>
-            <label className="block text-[12px] font-medium text-ink-soft mb-1">Parola</label>
+            <label className="block text-[12px] font-medium text-ink-soft mb-1">
+              Parola
+            </label>
             <input
               type="password"
               required
-              minLength={mode == 'register' ? 6 : 1}
+              minLength={mode === 'register' ? 6 : 1}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder={mode == 'register' ? 'En az 6 karakter' : '******'}
-              className="w-full rounded-xl bg-paper border border-border px-3.5 py-2.5 text-[13.5px] text-ink
-                placeholder:text-muted/70 outline-none focus:border-accent transition-colors"
+              placeholder={mode === 'register' ? 'En az 6 karakter' : '******'}
+              className="w-full rounded-xl bg-paper border border-border px-3.5 py-2.5 text-[13.5px] text-ink placeholder:text-muted/70 outline-none focus:border-accent transition-colors"
             />
-
           </div>
 
           {error && (
@@ -134,18 +151,13 @@ export default function AuthPage({ onSuccess }) {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full mt-1 flex items-center justify-center gap-2 rounded-xl bg-accent hover:bg-accent-hover
-              text-on-accent py-2.5 text-[13.5px] font-medium transition-colors cursor-pointer disabled:opacity-60"
+            className="w-full mt-1 flex items-center justify-center gap-2 rounded-xl bg-accent hover:bg-accent-hover text-on-accent py-2.5 text-[13.5px] font-medium transition-colors cursor-pointer disabled:opacity-60"
           >
             {submitting && <Loader2 className="size-4 animate-spin" />}
-            {mode == 'register' ? 'Hesap oluştur' : 'Giriş yap'}
+            {mode === 'register' ? 'Hesap oluştur' : 'Giriş yap'}
           </button>
-
         </form>
-
       </div>
-
-    </div >
+    </div>
   )
-
 }

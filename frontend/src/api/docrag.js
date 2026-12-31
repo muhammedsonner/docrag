@@ -23,12 +23,12 @@ async function request(url, options = {}) {
   return data;
 }
 
-export function getHealth() {
-  return request("/api/health");
+export function getHealth({ signal } = {}) {
+  return request("/api/health", { signal });
 }
 
-export function listDocuments() {
-  return request('/api/documents')
+export function listDocuments({ signal } = {}) {
+  return request('/api/documents', { signal })
 }
 
 export function uploadDocument(file, title = '') {
@@ -64,8 +64,8 @@ export function askDocuments({ query, documentId = null, searchMode = 'hybrid', 
   })
 }
 
-export function getDocumentChunks(documentId) {
-  return request(`/api/documents/${documentId}/chunks`)
+export function getDocumentChunks(documentId, { signal } = {}) {
+  return request(`/api/documents/${documentId}/chunks`, { signal })
 }
 
 export function getDocumentFileUrl(documentId, download = false) {
@@ -82,8 +82,8 @@ export function renameDocument(documentId, title) {
 
 // --- Auth ---
 
-export function getMe() {
-  return request('/api/auth/me')
+export function getMe({ signal } = {}) {
+  return request('/api/auth/me', { signal })
 }
 
 export function register({ email, fullName, password }) {
@@ -113,20 +113,36 @@ export function logout() {
 
 // --- Conversations ---
 
-export function listConversations() {
-  return request('/api/conversations')
+export function listConversations({ signal } = {}) {
+  return request('/api/conversations', { signal })
 }
 
-export function createConversation({ documentId = null, title = null } = {}) {
+export function createConversation({
+  documentId = null,
+  documentIds = null,
+  title = null,
+} = {}) {
   return request('/api/conversations', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ document_id: documentId, title })
+    body: JSON.stringify({
+      document_id: documentId,
+      document_ids: documentIds,
+      title,
+    }),
   })
 }
 
-export function getConversationMessages(conversationId) {
-  return request(`/api/conversations/${conversationId}/messages`)
+export function addDocumentsToConversation(conversationId, documentIds) {
+  return request(`/api/conversations/${conversationId}/documents`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ document_ids: documentIds }),
+  })
+}
+
+export function getConversationMessages(conversationId, { signal } = {}) {
+  return request(`/api/conversations/${conversationId}/messages`, { signal })
 }
 
 export function updateConversation(conversationId, payload) {
@@ -141,16 +157,30 @@ export function deleteConversation(conversationId) {
   return request(`/api/conversations/${conversationId}`, { method: 'DELETE' })
 }
 
-export function askInConversation(conversationId, { query, documentId = null, searchMode = 'hybrid', provider = null, topK = 5 }) {
+export function askInConversation(
+  conversationId,
+  {
+    query,
+    documentId = null,
+    targetDocumentIds = null,
+    searchMode = 'hybrid',
+    provider = null,
+    topK = 5,
+  }
+) {
   return request(`/api/conversations/${conversationId}/ask`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       query,
       document_id: documentId,
+      target_document_ids:
+        targetDocumentIds && targetDocumentIds.length > 0
+          ? targetDocumentIds
+          : null,
       search_mode: searchMode,
       provider: provider || null,
-      top_k: topK
-    })
+      top_k: topK,
+    }),
   })
 }

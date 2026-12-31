@@ -1,13 +1,31 @@
-import { Children, cloneElement, isValidElement, useMemo, useState } from 'react'
+import {
+  Children,
+  cloneElement,
+  isValidElement,
+  memo,
+  useCallback,
+  useMemo,
+  useState,
+} from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
-import { BookOpen, Check, ChevronDown, ChevronRight, Copy, FileText } from 'lucide-react'
+import {
+  BookOpen,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Copy,
+  FileText,
+} from 'lucide-react'
+import { useUiStore } from '../stores/useUiStore.js'
 import CodeBlock from './CodeBlock.jsx'
 
 const CITE_PATTERN =
   /(\[(?:Kaynak|Source)\s+\d+(?:\s*,\s*(?:(?:Kaynak|Source)\s+)?\d+)*\])/gi
+
+const EMPTY_SOURCES = []
 
 function renderTextWithCitations(text, keyPrefix, activeCite, onCiteClick) {
   const parts = text.split(CITE_PATTERN)
@@ -19,7 +37,10 @@ function renderTextWithCitations(text, keyPrefix, activeCite, onCiteClick) {
     if (/^\[(?:Kaynak|Source)\s+/i.test(part)) {
       const nums = part.match(/\d+/g) || []
       return (
-        <span key={key} className="inline-flex items-center gap-0.5 ml-1 align-super">
+        <span
+          key={key}
+          className="inline-flex items-center gap-0.5 ml-1 align-super"
+        >
           {nums.map((n) => {
             const num = Number(n)
             const isActive = activeCite === num
@@ -51,10 +72,19 @@ function renderTextWithCitations(text, keyPrefix, activeCite, onCiteClick) {
 function injectCitations(children, activeCite, onCiteClick, prefix = 'c') {
   return Children.map(children, (child, idx) => {
     if (typeof child === 'string') {
-      return renderTextWithCitations(child, `${prefix}-${idx}`, activeCite, onCiteClick)
+      return renderTextWithCitations(
+        child,
+        `${prefix}-${idx}`,
+        activeCite,
+        onCiteClick
+      )
     }
     if (isValidElement(child)) {
-      if (child.type === 'code' || child.type === 'pre' || child.type === CodeBlock) {
+      if (
+        child.type === 'code' ||
+        child.type === 'pre' ||
+        child.type === CodeBlock
+      ) {
         return child
       }
       if (child.props?.children) {
@@ -72,19 +102,26 @@ function injectCitations(children, activeCite, onCiteClick, prefix = 'c') {
   })
 }
 
-export default function AssistantMessage({ message, activeSourceKey, onSelectSource }) {
+const AssistantMessage = memo(function AssistantMessage({ message }) {
   const [expanded, setExpanded] = useState(false)
   const [copiedAnswer, setCopiedAnswer] = useState(false)
-  const sources = message.sources || []
+  const sources = message.sources || EMPTY_SOURCES
 
-  const activeCite = activeSourceKey?.msgId === message.id ? activeSourceKey.citeIndex : null
+  // Yalnızca bu mesaja ait aktif atıf numarasını dinle (diğer mesajlar re-render olmaz)
+  const activeCite = useUiStore((s) =>
+    s.activeSourceKey?.msgId === message.id ? s.activeSourceKey.citeIndex : null
+  )
+  const openSource = useUiStore((s) => s.openSource)
 
-  const handleCiteClick = (citeNum) => {
-    const hit = sources[citeNum - 1]
-    if (!hit) return
-    setExpanded(true)
-    onSelectSource(message, citeNum)
-  }
+  const handleCiteClick = useCallback(
+    (citeNum) => {
+      const hit = sources[citeNum - 1]
+      if (!hit) return
+      setExpanded(true)
+      openSource(message.id, citeNum, hit.document_id)
+    },
+    [message.id, openSource, sources]
+  )
 
   const handleCopyAnswer = async () => {
     try {
@@ -175,11 +212,16 @@ export default function AssistantMessage({ message, activeSourceKey, onSelectSou
         </td>
       ),
       pre: ({ children }) => {
-        const codeChild = Children.toArray(children).find((c) => isValidElement(c))
+        const codeChild = Children.toArray(children).find((c) =>
+          isValidElement(c)
+        )
         if (codeChild) {
           const className = codeChild.props?.className || ''
           const langMatch = /language-([^\s]+)/.exec(className)
-          const rawCode = String(codeChild.props?.children || '').replace(/\n$/, '')
+          const rawCode = String(codeChild.props?.children || '').replace(
+            /\n$/,
+            ''
+          )
           return <CodeBlock language={langMatch?.[1] || ''} code={rawCode} />
         }
         return <CodeBlock language="" code={String(children || '')} />
@@ -196,7 +238,7 @@ export default function AssistantMessage({ message, activeSourceKey, onSelectSou
         )
       },
     }),
-    [activeCite, message]
+    [activeCite, handleCiteClick]
   )
 
   const modeLabel = message.searchMode === 'vector' ? 'vektör' : 'hibrit'
@@ -275,7 +317,7 @@ export default function AssistantMessage({ message, activeSourceKey, onSelectSou
                 <button
                   key={src.id ?? idx}
                   type="button"
-                  onClick={() => onSelectSource(message, citeNum)}
+                  onClick={() => openSource(message.id, citeNum, src.document_id)}
                   className={`w-full text-left rounded-xl px-3.5 py-2.5 border transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
                     isActive
                       ? 'bg-accent-soft/75 border-accent/55 shadow-[0_2px_10px_rgba(27,77,62,0.08)]'
@@ -309,9 +351,13 @@ export default function AssistantMessage({ message, activeSourceKey, onSelectSou
 
                   <div className="mt-1.5 pl-7 flex items-center gap-1.5 text-[11px] text-muted">
                     <FileText className="size-3 shrink-0 opacity-70" />
-                    <span className="truncate">{src.document_title || src.filename}</span>
+                    <span className="truncate">
+                      {src.document_title || src.filename}
+                    </span>
                     <span>·</span>
-                    <span className="font-mono shrink-0">parça #{src.chunk_index}</span>
+                    <span className="font-mono shrink-0">
+                      parça #{src.chunk_index}
+                    </span>
                   </div>
                 </button>
               )
@@ -321,4 +367,6 @@ export default function AssistantMessage({ message, activeSourceKey, onSelectSou
       </div>
     </article>
   )
-}
+})
+
+export default AssistantMessage

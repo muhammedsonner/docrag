@@ -229,18 +229,32 @@ def get_document_chunks(user_id: UUID, document_id: UUID) -> list[dict[str, Any]
       return cur.fetchall()
 
 
+def _normalize_doc_ids(
+    document_id: UUID | None = None,
+    document_ids: list[UUID] | None = None,
+  ) -> list[UUID] | None:
+  """Tekli veya çoklu belge filtresini benzersiz UUID listesine normalize eder."""
+  if document_ids:
+    return list(dict.fromkeys(document_ids))
+  if document_id is not None:
+    return [document_id]
+  return None
+
+
 def search_similar_chunks(
     user_id: UUID,
     query_embedding: np.ndarray,
     top_k: int = 5,
     document_id: UUID | None = None,
+    document_ids: list[UUID] | None = None,
   ) -> list[dict[str, Any]]:
 
   """Kullanıcının belgeleri içinde kosinüs benzerliğine göre en yakın top_k chunk'ı getirir."""
   
   q_vec = np.asarray(query_embedding, dtype = np.float32)
+  filter_ids = _normalize_doc_ids(document_id=document_id, document_ids=document_ids)
 
-  if document_id is not None:
+  if filter_ids:
     sql = """
       SELECT
           c.id,
@@ -254,12 +268,12 @@ def search_similar_chunks(
           1 - (c.embedding <=> %s) AS similarity
       FROM chunks c
       JOIN documents d ON d.id = c.document_id
-      WHERE d.user_id = %s AND c.document_id = %s
+      WHERE d.user_id = %s AND c.document_id = ANY(%s)
       ORDER BY c.embedding <=> %s
       LIMIT %s
     """
 
-    params: tuple[Any, ...] = (q_vec, user_id, document_id, q_vec, top_k)
+    params: tuple[Any, ...] = (q_vec, user_id, filter_ids, q_vec, top_k)
 
   else:
     sql = """
@@ -295,6 +309,7 @@ def search_hybrid_chunks(
   query_embedding: np.ndarray,
   top_k: int = 5,
   document_id: UUID | None = None,
+  document_ids: list[UUID] | None = None,
   candidate_k: int = 20,
   rrf_k: int = 20,
   vec_weight: float = 0.75,
@@ -307,7 +322,8 @@ def search_hybrid_chunks(
   cand_k = max(candidate_k, top_k)
   missing_rank = cand_k + 1
 
-  doc_filter = "AND c.document_id = %(document_id)s" if document_id is not None else ""
+  filter_ids = _normalize_doc_ids(document_id=document_id, document_ids=document_ids)
+  doc_filter = "AND c.document_id = ANY(%(document_ids)s)" if filter_ids else ""
 
   sql = f"""
       WITH ts_q AS (
@@ -397,8 +413,8 @@ def search_hybrid_chunks(
     "top_k": top_k,
   }
 
-  if document_id is not None:
-    params["document_id"] = document_id
+  if filter_ids:
+    params["document_ids"] = filter_ids
 
   with get_connection() as conn:
     with conn.cursor() as cur:
@@ -420,33 +436,81 @@ def document_exists_for_user(user_id: UUID, document_id: UUID) -> bool:
       return cur.fetchone() is not None
 
 
+def documents_exist_for_user(user_id: UUID, document_ids: list[UUID]) -> bool:
+  """Verilen tüm belgelerin ilgili kullanıcıya ait olduğunu doğrular."""
+  unique_ids = list(dict.fromkeys(document_ids))
+  if not unique_ids:
+    return True
+
+  sql = "SELECT COUNT(*) AS cnt FROM documents WHERE user_id = %s AND id = ANY(%s);"
+
+  with get_connection() as conn:
+    with conn.cursor() as cur:
+      cur.execute(sql, (user_id, unique_ids))
+      row = cur.fetchone()
+      return bool(row and row["cnt"] == len(unique_ids))
+
+
+_CONV_SELECT_SQL = """
+  SELECT
+      c.id,
+      c.user_id,
+      c.document_id,
+      COALESCE(
+          (
+              SELECT array_agg(cd.document_id ORDER BY cd.added_at ASC, cd.document_id ASC)
+              FROM conversation_documents cd
+              WHERE cd.conversation_id = c.id
+          ),
+          ARRAY[]::uuid[]
+      ) AS document_ids,
+      c.title,
+      c.created_at,
+      c.updated_at
+  FROM conversations c
+"""
+
+
 def create_conversation(
     user_id: UUID,
     document_id: UUID | None = None,
+    document_ids: list[UUID] | None = None,
     title: str = "Yeni sohbet",
   ) -> dict[str, Any]:
-  """Yeni bir sohbet oturumu oluşturur."""
+  """Yeni bir sohbet oturumu ve bağlı belgelerini oluşturur."""
 
-  sql = """
+  normalized_ids = _normalize_doc_ids(document_id=document_id, document_ids=document_ids) or []
+  primary_doc_id = normalized_ids[0] if normalized_ids else None
+
+  insert_sql = """
     INSERT INTO conversations (user_id, document_id, title)
     VALUES (%s, %s, %s)
     RETURNING id, user_id, document_id, title, created_at, updated_at;
   """
 
+  link_sql = """
+    INSERT INTO conversation_documents (conversation_id, document_id)
+    VALUES (%s, %s)
+    ON CONFLICT DO NOTHING;
+  """
+
   with get_connection() as conn:
     with conn.cursor() as cur:
-      cur.execute(sql, (user_id, document_id, title.strip() or "Yeni sohbet"))
-      return cur.fetchone()
+      cur.execute(insert_sql, (user_id, primary_doc_id, title.strip() or "Yeni sohbet"))
+      conv = cur.fetchone()
+      if normalized_ids:
+        cur.executemany(link_sql, [(conv["id"], doc_id) for doc_id in normalized_ids])
+      conv["document_ids"] = normalized_ids
+      return conv
 
 
 def list_conversations(user_id: UUID) -> list[dict[str, Any]]:
-  """Kullanıcının sohbetlerini en son güncellenenden eskiye doğru listeler."""
+  """Kullanıcının sohbetlerini bağlı belgeleriyle birlikte en yeniden eskiye listeler."""
 
-  sql = """
-    SELECT id, user_id, document_id, title, created_at, updated_at
-    FROM conversations
-    WHERE user_id = %s
-    ORDER BY updated_at DESC, created_at DESC;
+  sql = f"""
+    {_CONV_SELECT_SQL}
+    WHERE c.user_id = %s
+    ORDER BY c.updated_at DESC, c.created_at DESC;
   """
 
   with get_connection() as conn:
@@ -456,17 +520,59 @@ def list_conversations(user_id: UUID) -> list[dict[str, Any]]:
 
 
 def get_conversation(user_id: UUID, conversation_id: UUID) -> dict[str, Any] | None:
-  """Kullanıcıya ait tek bir sohbeti getirir."""
+  """Kullanıcıya ait tek bir sohbeti bağlı belge listesiyle birlikte getirir."""
 
-  sql = """
-    SELECT id, user_id, document_id, title, created_at, updated_at
-    FROM conversations
-    WHERE id = %s AND user_id = %s;
+  sql = f"""
+    {_CONV_SELECT_SQL}
+    WHERE c.id = %s AND c.user_id = %s;
   """
 
   with get_connection() as conn:
     with conn.cursor() as cur:
       cur.execute(sql, (conversation_id, user_id))
+      return cur.fetchone()
+
+
+def add_documents_to_conversation(
+    user_id: UUID,
+    conversation_id: UUID,
+    document_ids: list[UUID],
+  ) -> dict[str, Any] | None:
+  """Mevcut sohbete yeni belge(ler) ekler; mevcut belgeleri kaldırmadan karma kapsama geçirir."""
+
+  unique_ids = list(dict.fromkeys(document_ids))
+
+  with get_connection() as conn:
+    with conn.cursor() as cur:
+      cur.execute(
+        "SELECT id, document_id FROM conversations WHERE id = %s AND user_id = %s;",
+        (conversation_id, user_id),
+      )
+      existing = cur.fetchone()
+      if existing is None:
+        return None
+
+      if unique_ids:
+        cur.executemany(
+          """
+          INSERT INTO conversation_documents (conversation_id, document_id)
+          VALUES (%s, %s)
+          ON CONFLICT DO NOTHING;
+          """,
+          [(conversation_id, doc_id) for doc_id in unique_ids],
+        )
+        if existing["document_id"] is None:
+          cur.execute(
+            "UPDATE conversations SET document_id = %s, updated_at = NOW() WHERE id = %s;",
+            (unique_ids[0], conversation_id),
+          )
+        else:
+          cur.execute(
+            "UPDATE conversations SET updated_at = NOW() WHERE id = %s;",
+            (conversation_id,),
+          )
+
+      cur.execute(f"{_CONV_SELECT_SQL} WHERE c.id = %s AND c.user_id = %s;", (conversation_id, user_id))
       return cur.fetchone()
 
 
@@ -477,7 +583,7 @@ def update_conversation(
     document_id: UUID | None = None,
     update_document_id: bool = False
   ) -> dict[str, Any] | None:
-  """Sohbet başlığını ve/veya belge kapsamını günceller."""
+  """Sohbet başlığını (veya geriye dönük uyumluluk için ek belgeyi) günceller."""
 
   sets: list[str] = ["updated_at = NOW()"]
   params: list[Any] = []
@@ -486,8 +592,8 @@ def update_conversation(
     sets.append("title = %s")
     params.append(title.strip())
 
-  if update_document_id:
-    sets.append("document_id = %s")
+  if update_document_id and document_id is not None:
+    sets.append("document_id = COALESCE(document_id, %s)")
     params.append(document_id)
 
   params.extend([conversation_id, user_id])
@@ -495,12 +601,24 @@ def update_conversation(
     UPDATE conversations
     SET {', '.join(sets)}
     WHERE id = %s AND user_id = %s
-    RETURNING id, user_id, document_id, title, created_at, updated_at;
+    RETURNING id;
   """
 
   with get_connection() as conn:
     with conn.cursor() as cur:
       cur.execute(sql, tuple(params))
+      if cur.fetchone() is None:
+        return None
+      if update_document_id and document_id is not None:
+        cur.execute(
+          """
+          INSERT INTO conversation_documents (conversation_id, document_id)
+          VALUES (%s, %s)
+          ON CONFLICT DO NOTHING;
+          """,
+          (conversation_id, document_id),
+        )
+      cur.execute(f"{_CONV_SELECT_SQL} WHERE c.id = %s AND c.user_id = %s;", (conversation_id, user_id))
       return cur.fetchone()
 
 

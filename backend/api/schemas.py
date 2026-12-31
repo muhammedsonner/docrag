@@ -112,7 +112,12 @@ class AskResponse(BaseModel):
 
 class ConversationCreateRequest(BaseModel):
   document_id: UUID | None = Field(default=None, examples=[None])
+  document_ids: list[UUID] | None = Field(default=None, description="Sohbete bağlanacak belge ID listesi (boş/None = tüm belgeler)")
   title: str | None = Field(default=None, max_length=200)
+
+
+class ConversationAddDocumentsRequest(BaseModel):
+  document_ids: list[UUID] = Field(..., min_length=1, description="Mevcut sohbete eklenecek yeni belge ID'leri")
 
 
 class ConversationUpdateRequest(BaseModel):
@@ -124,6 +129,7 @@ class ConversationOut(BaseModel):
   id: UUID
   user_id: UUID
   document_id: UUID | None = None
+  document_ids: list[UUID] = Field(default_factory=list)
   title: str
   created_at: datetime
   updated_at: datetime
@@ -145,6 +151,7 @@ class ConversationAskRequest(BaseModel):
   query: str = Field(..., min_length=1, description="Kullanıcı sorusu")
   top_k: int | None = Field(default=None, ge=1, le=25, examples=[5])
   document_id: UUID | None = Field(default=None, examples=[None])
+  target_document_ids: list[UUID] | None = Field(default=None, description="@ ile bu soruyu belirli belge(ler)e yönlendir")
   provider: str | None = Field(default=None, examples=[None])
   model: str | None = Field(default=None, examples=[None])
   search_mode: Literal["hybrid", "vector"] = Field(default="hybrid")
