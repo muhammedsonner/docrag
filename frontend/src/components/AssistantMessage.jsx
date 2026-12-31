@@ -1,42 +1,28 @@
-import { useState } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { Children, cloneElement, isValidElement, useMemo, useState } from 'react'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
+import remarkMath from 'remark-math'
+import rehypeKatex from 'rehype-katex'
+import { BookOpen, Check, ChevronDown, ChevronRight, Copy, FileText } from 'lucide-react'
+import CodeBlock from './CodeBlock.jsx'
 
-const INLINE_PATTERN =
-  /(\*\*[^*]+\*\*|`[^`]+`|\[(?:Kaynak|Source)\s+\d+(?:\s*,\s*(?:(?:Kaynak|Source)\s+)?\d+)*\])/gi
+const CITE_PATTERN =
+  /(\[(?:Kaynak|Source)\s+\d+(?:\s*,\s*(?:(?:Kaynak|Source)\s+)?\d+)*\])/gi
 
-function renderInline(text, keyPrefix, activeCite, onCiteClick) {
-  const parts = text.split(INLINE_PATTERN)
+function renderTextWithCitations(text, keyPrefix, activeCite, onCiteClick) {
+  const parts = text.split(CITE_PATTERN)
+  if (parts.length === 1) return text
 
   return parts.map((part, i) => {
     const key = `${keyPrefix}-${i}`
 
-    if (part.startsWith('**') && part.endsWith('**')) {
-      return (
-        <strong key={key} className="font-semibold text-ink" >
-          {part.slice(2, -2)}
-        </strong>
-      )
-    }
-
-    if (part.startsWith('`') && part.endsWith('`')) {
-      return (
-        <code
-          key={key}
-          className="px-1 py-0.5 rounded bg-sidebar text-[13px] font-mono text-ink"
-        >
-          {part.slice(1, -1)}
-        </code>
-      )
-    }
-
     if (/^\[(?:Kaynak|Source)\s+/i.test(part)) {
       const nums = part.match(/\d+/g) || []
-
       return (
-        <span key={key} className="inline-flex items-center gap-0.5 ml-1 align-super" >
+        <span key={key} className="inline-flex items-center gap-0.5 ml-1 align-super">
           {nums.map((n) => {
             const num = Number(n)
-            const isActive = activeCite == num
+            const isActive = activeCite === num
 
             return (
               <button
@@ -44,13 +30,11 @@ function renderInline(text, keyPrefix, activeCite, onCiteClick) {
                 type="button"
                 onClick={() => onCiteClick(num)}
                 title={`Kaynak ${num}`}
-                className={`inline-flex items-center justify-center px-1.5 min-w-4.5 h-4.5 
-                  rounded text-[10px] font-mono font-medium transition-colors 
-                  cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40
-                  ${isActive
+                className={`inline-flex items-center justify-center px-1.5 min-w-4.5 h-4.5 rounded text-[10px] font-mono font-medium transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
+                  isActive
                     ? 'bg-accent text-on-accent'
                     : 'bg-accent-soft text-accent-ink hover:bg-accent/20'
-                  }`}
+                }`}
               >
                 {num}
               </button>
@@ -64,143 +48,271 @@ function renderInline(text, keyPrefix, activeCite, onCiteClick) {
   })
 }
 
-function renderMarkdown(text, activeCite, onCiteClick) {
-  const lines = text.split('\n')
-  const blocks = []
-  let listItems = []
-
-  const flushList = (idx) => {
-
-    if (listItems.length == 0) return
-
-    blocks.push(
-      <ul key={`ul-${idx}`} className="space-y-2 pl-4 list-disc marker:text-muted/60">
-        {listItems.map((item, j) => (
-          <li key={j}>
-            {renderInline(item, `li-${idx}-${j}`, activeCite, onCiteClick)}
-          </li>
-        ))}
-      </ul>,
-    )
-
-    listItems = []
-
-  }
-
-  lines.forEach((rawLine, idx) => {
-    const line = rawLine.trim()
-
-    if (!line) {
-      flushList(idx)
-      return
+function injectCitations(children, activeCite, onCiteClick, prefix = 'c') {
+  return Children.map(children, (child, idx) => {
+    if (typeof child === 'string') {
+      return renderTextWithCitations(child, `${prefix}-${idx}`, activeCite, onCiteClick)
     }
-
-    const bulletMatch = line.match(/^(?:[-*]|\d+\.)\s+(.*)$/)
-
-    if (bulletMatch) {
-      listItems.push(bulletMatch[1])
-      return
+    if (isValidElement(child)) {
+      if (child.type === 'code' || child.type === 'pre' || child.type === CodeBlock) {
+        return child
+      }
+      if (child.props?.children) {
+        return cloneElement(child, {
+          children: injectCitations(
+            child.props.children,
+            activeCite,
+            onCiteClick,
+            `${prefix}-${idx}`
+          ),
+        })
+      }
     }
-
-    flushList(idx)
-    blocks.push(
-      <p key={`p-${idx}`}>
-        {renderInline(line, `p-${idx}`, activeCite, onCiteClick)}
-      </p>
-    )
+    return child
   })
-
-  flushList(lines.length)
-
-  return blocks
 }
 
 export default function AssistantMessage({ message, activeSourceKey, onSelectSource }) {
   const [expanded, setExpanded] = useState(false)
+  const [copiedAnswer, setCopiedAnswer] = useState(false)
   const sources = message.sources || []
 
-  const activeCite = activeSourceKey?.msgId == message.id ? activeSourceKey.citeIndex : null
+  const activeCite = activeSourceKey?.msgId === message.id ? activeSourceKey.citeIndex : null
 
   const handleCiteClick = (citeNum) => {
     const hit = sources[citeNum - 1]
-
     if (!hit) return
-
     setExpanded(true)
     onSelectSource(message, citeNum)
   }
 
-  const modeLabel = message.searchMode == 'vector' ? 'vektör' : 'hibrit'
+  const handleCopyAnswer = async () => {
+    try {
+      await navigator.clipboard.writeText(message.answer || '')
+      setCopiedAnswer(true)
+      setTimeout(() => setCopiedAnswer(false), 1800)
+    } catch {
+      // Clipboard izni yoksa sessizce geç
+    }
+  }
+
+  const components = useMemo(
+    () => ({
+      h1: ({ children }) => (
+        <h1 className="font-display text-xl font-normal text-ink mt-4 mb-2 leading-snug">
+          {injectCitations(children, activeCite, handleCiteClick, 'h1')}
+        </h1>
+      ),
+      h2: ({ children }) => (
+        <h2 className="font-display text-[17.5px] font-normal text-ink mt-4 mb-1.5 leading-snug">
+          {injectCitations(children, activeCite, handleCiteClick, 'h2')}
+        </h2>
+      ),
+      h3: ({ children }) => (
+        <h3 className="text-[15px] font-semibold text-ink mt-3.5 mb-1 leading-snug">
+          {injectCitations(children, activeCite, handleCiteClick, 'h3')}
+        </h3>
+      ),
+      p: ({ children }) => (
+        <p className="leading-[1.76]">
+          {injectCitations(children, activeCite, handleCiteClick, 'p')}
+        </p>
+      ),
+      ul: ({ children }) => (
+        <ul className="space-y-1.5 pl-5 list-disc marker:text-accent/60">
+          {children}
+        </ul>
+      ),
+      ol: ({ children }) => (
+        <ol className="space-y-1.5 pl-5 list-decimal marker:text-accent/70 marker:font-mono marker:text-[12.5px]">
+          {children}
+        </ol>
+      ),
+      li: ({ children }) => (
+        <li className="leading-[1.72]">
+          {injectCitations(children, activeCite, handleCiteClick, 'li')}
+        </li>
+      ),
+      blockquote: ({ children }) => (
+        <blockquote className="border-l-2 border-accent/55 pl-4 py-0.5 text-ink-soft italic my-2">
+          {injectCitations(children, activeCite, handleCiteClick, 'bq')}
+        </blockquote>
+      ),
+      strong: ({ children }) => (
+        <strong className="font-semibold text-ink">{children}</strong>
+      ),
+      a: ({ href, children }) => (
+        <a
+          href={href}
+          target="_blank"
+          rel="noreferrer"
+          className="text-accent underline decoration-accent/40 underline-offset-2 hover:decoration-accent"
+        >
+          {children}
+        </a>
+      ),
+      hr: () => <hr className="border-border my-4" />,
+      table: ({ children }) => (
+        <div className="my-3 overflow-x-auto rounded-xl border border-border bg-surface">
+          <table className="w-full text-[13px] border-collapse text-left">
+            {children}
+          </table>
+        </div>
+      ),
+      thead: ({ children }) => (
+        <thead className="bg-sidebar/75 border-b border-border text-ink font-medium">
+          {children}
+        </thead>
+      ),
+      th: ({ children }) => (
+        <th className="px-3.5 py-2 font-medium">
+          {injectCitations(children, activeCite, handleCiteClick, 'th')}
+        </th>
+      ),
+      td: ({ children }) => (
+        <td className="px-3.5 py-2 border-t border-border/60 text-ink-soft">
+          {injectCitations(children, activeCite, handleCiteClick, 'td')}
+        </td>
+      ),
+      pre: ({ children }) => {
+        const codeChild = Children.toArray(children).find((c) => isValidElement(c))
+        if (codeChild) {
+          const className = codeChild.props?.className || ''
+          const langMatch = /language-([^\s]+)/.exec(className)
+          const rawCode = String(codeChild.props?.children || '').replace(/\n$/, '')
+          return <CodeBlock language={langMatch?.[1] || ''} code={rawCode} />
+        }
+        return <CodeBlock language="" code={String(children || '')} />
+      },
+      code: ({ className, children }) => {
+        const isBlock = Boolean(className && /language-/.test(className))
+        if (isBlock) {
+          return <code className={className}>{children}</code>
+        }
+        return (
+          <code className="px-1.5 py-0.5 rounded-md bg-sidebar border border-border/80 text-[12.5px] font-mono text-ink">
+            {children}
+          </code>
+        )
+      },
+    }),
+    [activeCite, message]
+  )
+
+  const modeLabel = message.searchMode === 'vector' ? 'vektör' : 'hibrit'
 
   return (
     <article className="flex flex-col gap-3">
-
-      {/* Kutusuz, doğrudan zemin üstünde okuma alanı */}
-      <div className="text-[14.5px] leading-[1.72] text-ink space-y-3">
-        {renderMarkdown(message.answer, activeCite, handleCiteClick)}
+      {/* Kutusuz, doğrudan kağıt zemini üzerinde okuma alanı */}
+      <div className="text-[14.5px] text-ink space-y-3">
+        <ReactMarkdown
+          remarkPlugins={[remarkGfm, remarkMath]}
+          rehypePlugins={[rehypeKatex]}
+          components={components}
+        >
+          {message.answer || ''}
+        </ReactMarkdown>
       </div>
 
-      {/* Sessiz kaynak satırı ve model bilgisi */}
-      <div className="pt-1 flex flex-col gap-2">
+      {/* Ayırt edici kaynak & meta alt çubuğu */}
+      <div className="pt-2.5 mt-1 border-t border-border/70 flex flex-col gap-2.5">
         <div className="flex items-center justify-between gap-3">
           {sources.length > 0 ? (
             <button
               type="button"
               onClick={() => setExpanded((v) => !v)}
-              className="inline-flex items-center gap-1.5 text-[12px] font-medium
-              text-accent-ink opacity-85 hover:opacity-100 transition-opacity
-              cursor-pointer focus:outline-none"
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[12px] font-medium transition-colors cursor-pointer focus:outline-none ${
+                expanded
+                  ? 'bg-accent-soft border-accent/35 text-accent-ink'
+                  : 'bg-sidebar/70 border-border hover:bg-sidebar hover:border-border-hover text-accent-ink'
+              }`}
             >
+              <BookOpen className="size-3.5 opacity-80" />
+              <span>{sources.length} kaynak</span>
               {expanded ? (
-                <ChevronDown className="size-3.5" />
+                <ChevronDown className="size-3.5 opacity-75" />
               ) : (
-                <ChevronRight className="size-3.5" />
+                <ChevronRight className="size-3.5 opacity-75" />
               )}
-
-              {sources.length} kaynak
             </button>
           ) : (
             <span className="text-[12px] text-muted">Kaynak eşleşmedi</span>
           )}
 
-          <span className="text-[11px] font-mono text-muted truncate">
-            {message.model} · {modeLabel}
-          </span>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="text-[11px] font-mono text-muted truncate">
+              {message.model} · {modeLabel}
+            </span>
 
+            <button
+              type="button"
+              onClick={handleCopyAnswer}
+              title="Yanıtı kopyala"
+              aria-label="Yanıtı kopyala"
+              className="p-1 rounded-md text-muted hover:text-ink hover:bg-sidebar transition-colors cursor-pointer shrink-0"
+            >
+              {copiedAnswer ? (
+                <Check className="size-3.5 text-accent" />
+              ) : (
+                <Copy className="size-3.5" />
+              )}
+            </button>
+          </div>
         </div>
 
+        {/* Birbirinden netçe ayrılmış kaynak kartları */}
         {expanded && sources.length > 0 && (
-          <div className="pl-3.5 mt-1 space-y-1.5 border-l-2 border-accent-soft">
+          <div className="grid grid-cols-1 gap-2 pt-0.5">
             {sources.map((src, idx) => {
               const citeNum = idx + 1
-              const isActive = activeCite == citeNum
+              const isActive = activeCite === citeNum
               const sectionLabel = src.section_path?.length
-                ? src.section_path[src.section_path.length - 1]
+                ? src.section_path.join(' › ')
                 : src.document_title
+              const simPct = Math.round((src.similarity || 0) * 100)
 
               return (
                 <button
                   key={src.id ?? idx}
                   type="button"
                   onClick={() => onSelectSource(message, citeNum)}
-                  className={`w-full text-left rounded-lg px-3 py-2 text-[12.5px]
-                    leading-relaxed transition-colors cursor-pointer focus:outline-none
-                    focus-visible:ring-2 focus-visible:ring-accent/40
-                    ${isActive ? 'bg-accent-soft' : 'hover:bg-sidebar/70'
-                    }`}
+                  className={`w-full text-left rounded-xl px-3.5 py-2.5 border transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
+                    isActive
+                      ? 'bg-accent-soft/75 border-accent/55 shadow-[0_2px_10px_rgba(27,77,62,0.08)]'
+                      : 'bg-surface border-border hover:border-border-hover hover:bg-paper'
+                  }`}
                 >
-                  <div className="flex items-baseline justify-between gap-3 mb-0.5">
-                    <span className="font-medium text-ink truncate">
-                      <span className="mr-1.5 text-[11px] font-mono text-accent-ink">
+                  <div className="flex items-center justify-between gap-3 mb-1">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className={`inline-flex items-center justify-center px-1.5 h-5 rounded text-[10.5px] font-mono font-medium shrink-0 ${
+                          isActive
+                            ? 'bg-accent text-on-accent'
+                            : 'bg-accent-soft text-accent-ink'
+                        }`}
+                      >
                         [{citeNum}]
                       </span>
-                      {sectionLabel}
-                    </span>
-                    <span className="text-[10.5px] font-mono text-muted tabular-nums shrink-0">
-                      {src.similarity.toFixed(2)}
+                      <span className="text-[12.5px] font-medium text-ink truncate">
+                        {sectionLabel}
+                      </span>
+                    </div>
+
+                    <span className="px-1.5 py-0.5 rounded bg-sidebar text-[10.5px] font-mono text-muted tabular-nums shrink-0">
+                      %{simPct}
                     </span>
                   </div>
-                  <p className="text-ink-soft line-clamp-2">{src.text}</p>
+
+                  <p className="text-[12.5px] text-ink-soft leading-relaxed line-clamp-2 pl-7">
+                    {src.text}
+                  </p>
+
+                  <div className="mt-1.5 pl-7 flex items-center gap-1.5 text-[11px] text-muted">
+                    <FileText className="size-3 shrink-0 opacity-70" />
+                    <span className="truncate">{src.document_title || src.filename}</span>
+                    <span>·</span>
+                    <span className="font-mono shrink-0">parça #{src.chunk_index}</span>
+                  </div>
                 </button>
               )
             })}

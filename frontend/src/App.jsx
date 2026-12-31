@@ -7,7 +7,6 @@ import {
   deleteConversation,
   deleteDocument,
   getConversationMessages,
-  getHealth,
   getMe,
   listConversations,
   listDocuments,
@@ -53,14 +52,12 @@ export default function App() {
   const [deletingConvId, setDeletingConvId] = useState(null)
   const [loadingMessages, setLoadingMessages] = useState(false)
 
-  const [health, setHealth] = useState(null)
   const [selectedDocId, setSelectedDocId] = useState(null)
 
-  const [sidebarOpen, setSidebarOpen] = useState(true)
-  const [sidebarWidth, setSidebarWidth] = useState(240)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [viewerOpen, setViewerOpen] = useState(false)
   const [viewerWidth, setViewerWidth] = useState(40)
-  const [resizeTarget, setResizeTarget] = useState(null)
+  const [isResizingViewer, setIsResizingViewer] = useState(false)
 
   const [dropUploading, setDropUploading] = useState(null)
   const [isDraggingFile, setIsDraggingFile] = useState(false)
@@ -93,10 +90,6 @@ export default function App() {
   }, [notice])
 
   useEffect(() => {
-    getHealth()
-      .then(setHealth)
-      .catch(() => { })
-
     getMe()
       .then(setUser)
       .catch(() => setUser(null))
@@ -121,23 +114,14 @@ export default function App() {
       .then(([docs, convs]) => {
         setDocuments(docs)
         setConversations(convs)
-
-        if (docs.length > 0) {
-          setSelectedDocId((prev) => prev ?? 'all')
-        }
       })
       .catch((err) => setChatError(`Veriler yüklenemedi: ${err.message}`))
   }, [user])
 
   useEffect(() => {
-    if (!resizeTarget) return
+    if (!isResizingViewer) return
 
     const handleMove = (e) => {
-      if (resizeTarget === 'sidebar') {
-        setSidebarWidth(Math.min(420, Math.max(180, e.clientX)))
-        return
-      }
-
       const container = workspaceRef.current
       if (!container) return
 
@@ -146,7 +130,7 @@ export default function App() {
       setViewerWidth(Math.min(64, Math.max(24, pct)))
     }
 
-    const handleUp = () => setResizeTarget(null)
+    const handleUp = () => setIsResizingViewer(false)
 
     document.body.style.userSelect = 'none'
     document.body.style.cursor = 'col-resize'
@@ -159,7 +143,7 @@ export default function App() {
       window.removeEventListener('mousemove', handleMove)
       window.removeEventListener('mouseup', handleUp)
     }
-  }, [resizeTarget])
+  }, [isResizingViewer])
 
   const activeDoc = selectedDocId != null && selectedDocId != 'all'
     ? documents.find((d) => d.id == selectedDocId)
@@ -190,26 +174,53 @@ export default function App() {
 
   const handleNewChat = () => {
     setActiveConversationId(null)
+    setSelectedDocId(null)
     setMessages([])
     setChatError(null)
     setActiveSourceKey(null)
+    setViewerOpen(false)
+    setViewerDocId(null)
+  }
 
-    if (selectedDocId == null && documents.length > 0) {
-      setSelectedDocId('all')
+  const handleStartChatWithDoc = (docId) => {
+    setActiveConversationId(null)
+    setSelectedDocId(docId)
+    setMessages([])
+    setChatError(null)
+    setActiveSourceKey(null)
+    setViewerOpen(false)
+    setViewerDocId(docId === 'all' ? null : docId)
+  }
+
+  const handlePreviewDoc = (docId) => {
+    if (!docId || docId === 'all') return
+    setViewerDocId(docId)
+    setViewerMode('original')
+    setActiveSourceKey(null)
+    setViewerOpen(true)
+  }
+
+  const handleClearDoc = () => {
+    setSelectedDocId(null)
+    if (activeConversationId) {
+      updateConversation(activeConversationId, { document_id: null })
+        .then((updated) => {
+          setConversations((prev) => prev.map((c) => (c.id === updated.id ? updated : c)))
+        })
+        .catch(() => { })
     }
   }
 
   const handleSelectConversation = async (conv) => {
-    if (loading) return
+    if (loading || conv.id === activeConversationId) return
 
     setActiveConversationId(conv.id)
     setSelectedDocId(conv.document_id ?? 'all')
+    setMessages([])
     setActiveSourceKey(null)
+    setViewerOpen(false)
+    setViewerDocId(conv.document_id ?? null)
     setChatError(null)
-
-    if (conv.document_id) {
-      setViewerDocId(conv.document_id)
-    }
 
     setLoadingMessages(true)
 
@@ -245,6 +256,8 @@ export default function App() {
         setActiveConversationId(null)
         setMessages([])
         setActiveSourceKey(null)
+        setViewerOpen(false)
+        setViewerDocId(null)
         setChatError(null)
       }
     } catch (err) {
@@ -469,52 +482,35 @@ export default function App() {
       onDrop={handleDrop}
       className="relative h-screen flex overflow-hidden bg-bg text-ink"
     >
-      {sidebarOpen && (
-        <>
-          <Sidebar
-            width={sidebarWidth}
-            user={user}
-            onLogout={handleLogout}
-            conversations={conversations}
-            activeConversationId={activeConversationId}
-            onNewChat={handleNewChat}
-            onSelectConversation={handleSelectConversation}
-            onRenameConversation={handleRenameConversation}
-            onDeleteConversation={handleDeleteConversation}
-            deletingConvId={deletingConvId}
-            documents={documents}
-            selectedDocId={selectedDocId}
-            onSelectDoc={handleSelectDoc}
-            onPickFile={handlePickFile}
-            onRenameDoc={handleRenameDoc}
-            onDeleteDoc={handleDeleteDoc}
-            deletingId={deletingId}
-            uploading={Boolean(dropUploading)}
-            onClose={() => setSidebarOpen(false)}
-            health={health}
-          />
-          <div
-            role="separator"
-            aria-orientation="vertical"
-            aria-label="Sol panel genişliğini ayarla"
-            onMouseDown={() => setResizeTarget('sidebar')}
-            className={`w-1 shrink-0 cursor-col-resize relative group transition-colors ${resizeTarget === 'sidebar' ? 'bg-accent-soft' : 'bg-border'
-              }`}
-          >
-            <div
-              className={`absolute inset-y-0 left-1/2 -translate-x-1/2 w-0.5 bg-accent transition-opacity ${resizeTarget === 'sidebar' ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
-                }`}
-            />
-          </div>
-        </>
-      )}
+      <Sidebar
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
+        user={user}
+        onLogout={handleLogout}
+        conversations={conversations}
+        activeConversationId={activeConversationId}
+        onNewChat={handleNewChat}
+        onStartChatWithDoc={handleStartChatWithDoc}
+        onPreviewDoc={handlePreviewDoc}
+        onSelectConversation={handleSelectConversation}
+        onRenameConversation={handleRenameConversation}
+        onDeleteConversation={handleDeleteConversation}
+        deletingConvId={deletingConvId}
+        documents={documents}
+        selectedDocId={selectedDocId}
+        onSelectDoc={handleSelectDoc}
+        onPickFile={handlePickFile}
+        onRenameDoc={handleRenameDoc}
+        onDeleteDoc={handleDeleteDoc}
+        deletingId={deletingId}
+        uploading={Boolean(dropUploading)}
+      />
 
       <div ref={workspaceRef} className="flex-1 min-w-0 flex">
         <main className="flex-1 min-w-0 flex flex-col">
           <ChatHeader
             title={headerTitle}
-            sidebarOpen={sidebarOpen}
-            onOpenSidebar={() => setSidebarOpen(true)}
+            showViewerButton={!isEmptyChat || viewerOpen}
             viewerOpen={viewerOpen}
             onToggleViewer={() => setViewerOpen((v) => !v)}
           />
@@ -551,8 +547,33 @@ export default function App() {
             </div>
           )}
 
-          {isEmptyChat ? (
-            <div className="flex-1 flex flex-col items-center justify-center px-7 pb-10">
+          {loadingMessages ? (
+            <>
+              <div className="flex-1 flex items-center justify-center">
+                <Loader2 className="size-6 animate-spin text-accent/75" />
+              </div>
+
+              <Composer
+                value={draft}
+                onChange={setDraft}
+                onSubmit={handleAsk}
+                disabled={true}
+                locked={!hasScope}
+                uploading={Boolean(dropUploading)}
+                documents={documents}
+                selectedDocId={selectedDocId}
+                onSelectDoc={handleSelectDoc}
+                onClearDoc={handleClearDoc}
+                onPreviewDoc={handlePreviewDoc}
+                onPickFile={handlePickFile}
+                searchMode={searchMode}
+                onSearchModeChange={setSearchMode}
+                provider={provider}
+                onProviderChange={setProvider}
+              />
+            </>
+          ) : isEmptyChat ? (
+            <div className="flex-1 flex flex-col items-center justify-center px-7 pb-10 animate-[fadeIn_180ms_ease-out]">
               <div className="w-full max-w-3xl flex flex-col items-center gap-6">
                 <div className="text-center space-y-2 max-w-md">
                   <h3 className="font-display text-3xl font-normal text-ink tracking-tight">
@@ -560,8 +581,8 @@ export default function App() {
                   </h3>
                   <p className="text-[13.5px] text-muted leading-relaxed">
                     {!hasScope
-                      ? 'Başlamak için + butonundan bir belge yükle, sürükleyip bırak veya sol panelden seçim yap.'
-                      : 'Yüklü belgeler hakkında bir soru sor; cevaplar doğrudan ilgili kaynaklara dayandırılsın.'}
+                      ? 'Başlamak için + butonundan bilgisayarından belge yükle ya da kayıtlı belgelerinden ekle.'
+                      : 'Seçili kapsam hakkında bir soru sor; cevaplar doğrudan ilgili kaynaklara dayandırılsın.'}
                   </p>
                 </div>
 
@@ -573,6 +594,11 @@ export default function App() {
                     disabled={loading}
                     locked={!hasScope}
                     uploading={Boolean(dropUploading)}
+                    documents={documents}
+                    selectedDocId={selectedDocId}
+                    onSelectDoc={handleSelectDoc}
+                    onClearDoc={handleClearDoc}
+                    onPreviewDoc={handlePreviewDoc}
                     onPickFile={handlePickFile}
                     searchMode={searchMode}
                     onSearchModeChange={setSearchMode}
@@ -585,13 +611,18 @@ export default function App() {
             </div>
           ) : (
             <>
-              <MessageList
-                messages={messages}
-                loading={loading || loadingMessages}
-                error={chatError}
-                activeSourceKey={activeSourceKey}
-                onSelectSource={handleSelectSource}
-              />
+              <div
+                key={activeConversationId || 'chat'}
+                className="flex-1 min-h-0 flex flex-col animate-[fadeIn_180ms_ease-out]"
+              >
+                <MessageList
+                  messages={messages}
+                  loading={loading}
+                  error={chatError}
+                  activeSourceKey={activeSourceKey}
+                  onSelectSource={handleSelectSource}
+                />
+              </div>
 
               <Composer
                 value={draft}
@@ -600,6 +631,11 @@ export default function App() {
                 disabled={loading}
                 locked={!hasScope}
                 uploading={Boolean(dropUploading)}
+                documents={documents}
+                selectedDocId={selectedDocId}
+                onSelectDoc={handleSelectDoc}
+                onClearDoc={handleClearDoc}
+                onPreviewDoc={handlePreviewDoc}
                 onPickFile={handlePickFile}
                 searchMode={searchMode}
                 onSearchModeChange={setSearchMode}
@@ -617,12 +653,12 @@ export default function App() {
               role="separator"
               aria-orientation="vertical"
               aria-label="Kaynak paneli genişliğini ayarla"
-              onMouseDown={() => setResizeTarget('viewer')}
+              onMouseDown={() => setIsResizingViewer(true)}
               className={`w-1.5 shrink-0 cursor-col-resize relative group transition-colors
-                ${resizeTarget === 'viewer' ? 'bg-accent-soft' : 'bg-border'}`}
+                ${isResizingViewer ? 'bg-accent-soft' : 'bg-border'}`}
             >
               <div className={`absolute inset-y-0 left-1/2 -translate-x-1/2 w-0.5 bg-accent transition-opacity 
-                ${resizeTarget === 'viewer' ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}>
+                ${isResizingViewer ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}>
               </div>
             </div>
 
@@ -633,7 +669,7 @@ export default function App() {
               onViewModeChange={setViewerMode}
               highlightedChunkIndex={highlightedChunkIndex}
               activeHit={activeHit}
-              isResizing={resizeTarget !== null}
+              isResizing={isResizingViewer}
               onClose={() => setViewerOpen(false)}
             />
           </>

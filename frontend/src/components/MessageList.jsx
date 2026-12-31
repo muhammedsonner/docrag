@@ -17,13 +17,13 @@ export default function MessageList({
   }, [messages.length, loading, error])
 
   return (
-    <div className="flex-1 overflow-y-auto px-7 py-3">
-      <div className="max-w-3xl mx-auto flex flex-col gap-8 pb-6">
+    <div className="flex-1 overflow-y-auto px-7 py-4">
+      <div className="max-w-3xl mx-auto flex flex-col gap-9 pb-8">
         {messages.map((msg) => {
           if (msg.role == 'user') {
             return (
               <div key={msg.id} className="flex justify-end">
-                <div className="max-w-[85%] px-4 py-2.5 rounded-2xl bg-user-bubble 
+                <div className="max-w-[82%] px-4 py-2.5 rounded-2xl bg-user-bubble border border-border/70
                 text-ink text-[14.5px] leading-relaxed whitespace-pre-wrap">
                   {msg.text}
                 </div>
