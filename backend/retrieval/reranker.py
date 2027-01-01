@@ -5,8 +5,6 @@ from __future__ import annotations
 from typing import Any
 
 import numpy as np
-import torch
-from sentence_transformers import CrossEncoder
 
 DEFAULT_RERANKER_MODEL = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
 
@@ -22,6 +20,9 @@ class Reranker:
     batch_size: int = 8,
     local_files_only: bool = True,
   ) -> None:
+    import torch
+    from sentence_transformers import CrossEncoder
+
     torch.set_num_threads(num_threads)
     self.model_name = model_name
     self.batch_size = batch_size

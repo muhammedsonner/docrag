@@ -75,8 +75,9 @@ from backend.services.auth_service import(
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Sunucu açılışında DB şemasını doğrular ve EmbeddingGemma-2 modelini bir kez yükler."""
-    init_db()
+    """Sunucu açılışında DB şemasını (isteğe bağlı) doğrular ve servisleri yükler."""
+    if settings.auto_init_db:
+        init_db()
     app.state.rag = RAGService()
     app.state.llm = LLMService()
     app.state.asr = ASRService()
@@ -95,7 +96,7 @@ app = FastAPI(
 def health() -> HealthResponse:
     return HealthResponse(
         status="ok",
-        embedding_model=settings.embedding_model,
+        embedding_model=settings.active_embedding_model,
         embedding_dim=settings.embedding_dim,
     )
 
@@ -107,9 +108,9 @@ def _set_auth_cookie(response: Response, user_id: UUID) -> None:
         value=token,
         httponly=True,
         samesite="lax",
-        secure=False,  # Üretimde HTTPS ile True Olacak
-        max_age=settings.jwt_expire_minutes * 60 ,
-        path="/"
+        secure=settings.cookie_secure,
+        max_age=settings.jwt_expire_minutes * 60,
+        path="/",
     )
 
 
@@ -149,8 +150,13 @@ def login(payload: LoginRequest, response: Response) -> UserOut:
 
 @app.post("/api/auth/logout")
 def logout(response: Response) -> dict[str, bool]:
-    response.delete_cookie(key=settings.auth_cookie_name, path="/")
-    return { "logged_out": True }
+    response.delete_cookie(
+        key=settings.auth_cookie_name,
+        path="/",
+        secure=settings.cookie_secure,
+        samesite="lax",
+    )
+    return {"logged_out": True}
 
 
 @app.get("/api/auth/me", response_model=UserOut)

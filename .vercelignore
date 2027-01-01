@@ -1,0 +1,17 @@
+# Yerel ML caches, deneyler ve dev artıkları Vercel'e gönderilmez
+.venv/
+venv/
+.hf_cache/
+data/
+docs/
+experiments/
+chunk_experiments/
+__pycache__/
+*.pyc
+*.log
+.env
+.env.*
+!.env.example
+frontend/node_modules/
+frontend/dist/
+requirements-local.txt

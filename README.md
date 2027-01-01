@@ -60,7 +60,7 @@ PostgreSQL üzerinde `docrag` veritabanı oluşturulduktan sonra bağımlılıkl
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+pip install -r requirements-local.txt   # Bulut/Vercel icin hafif bagimliliklar: requirements.txt
 python -m backend.db.schema
 ```
 

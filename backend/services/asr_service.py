@@ -44,13 +44,16 @@ class ASRService:
     def __init__(
         self,
         enabled: bool | None = None,
+        provider: str | None = None,
         repo_dir: str | None = None,
         model_subdir: str | None = None,
     ) -> None:
         self.enabled = settings.asr_enabled if enabled is None else enabled
+        self.provider = (provider or settings.asr_provider).strip().lower()
         self.repo_dir = Path(repo_dir or settings.asr_repo_dir).resolve()
         self.model_subdir = model_subdir or settings.asr_model_subdir
         self.model_dir = (self.repo_dir / self.model_subdir).resolve()
+        self.groq_model = settings.groq_asr_model
 
         self._lock = threading.Lock()
         self._encoder: Any = None
@@ -63,12 +66,18 @@ class ASRService:
 
     @property
     def model_label(self) -> str:
+        if self.provider == "groq":
+            return f"groq/{self.groq_model}"
         return f"tinyasr-onnx/{self.model_subdir}"
 
     @property
     def is_ready(self) -> bool:
-        """Gerekli ONNX INT8 ağırlıkları ve tokens.txt diskte mevcut mu?"""
-        if not self.enabled or not self.model_dir.is_dir():
+        """Aktif sağlayıcı (groq veya yerel ONNX INT8) kullanıma hazır mı?"""
+        if not self.enabled:
+            return False
+        if self.provider == "groq":
+            return bool(settings.groq_api_key.strip())
+        if not self.model_dir.is_dir():
             return False
         return all((self.model_dir / name).is_file() for name in self._REQUIRED_FILES)
 
@@ -77,7 +86,7 @@ class ASRService:
             "enabled": self.enabled,
             "ready": self.is_ready,
             "model": self.model_label,
-            "model_dir": str(self.model_dir),
+            "model_dir": "cloud:groq" if self.provider == "groq" else str(self.model_dir),
         }
 
     def _ensure_loaded_locked(self) -> None:
@@ -224,8 +233,35 @@ class ASRService:
 
         return "".join(self._tokens.get(i, "") for i in ids).replace("\u2581", " ").strip()
 
+    def _transcribe_groq(self, audio_path: Path) -> str:
+        api_key = settings.groq_api_key.strip()
+        if not api_key:
+            raise ASRNotReadyError("ASR_PROVIDER=groq için GROQ_API_KEY tanımlı olmalıdır.")
+
+        from openai import OpenAI
+
+        client = OpenAI(
+            base_url="https://api.groq.com/openai/v1",
+            api_key=api_key,
+            max_retries=1,
+            timeout=30.0,
+        )
+        with audio_path.open("rb") as audio_file:
+            resp = client.audio.transcriptions.create(
+                model=self.groq_model,
+                file=audio_file,
+                language="tr",
+            )
+        return (getattr(resp, "text", "") or "").strip()
+
     def transcribe_file(self, audio_path: Path) -> str:
-        """WAV (16 kHz mono veya herhangi bir örnekleme hızlı) ses dosyasını Türkçe metne çevirir."""
+        """WAV ses dosyasını aktif sağlayıcıya göre (Groq Whisper veya yerel TinyASR) Türkçe metne çevirir."""
+        if not self.enabled:
+            raise ASRNotReadyError("Dikte özelliği yapılandırmada devre dışı (ASR_ENABLED=false).")
+
+        if self.provider == "groq":
+            return self._transcribe_groq(audio_path)
+
         import soundfile as sf
         from scipy.signal import resample_poly
 

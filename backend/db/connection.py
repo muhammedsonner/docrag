@@ -14,7 +14,11 @@ from backend.config import settings
 def get_connection() -> Iterator[psycopg.Connection]:
   """pgvector kayıtlı ve dict_row destekli PostgreSQL bağlantısı açar"""
   
-  conn = psycopg.connect(settings.database_url, row_factory=dict_row)
+  conn = psycopg.connect(
+    settings.database_url,
+    row_factory=dict_row,
+    prepare_threshold=None,
+  )
   
   try:
     register_vector(conn)

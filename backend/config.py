@@ -2,6 +2,7 @@
 
 from urllib.parse import quote_plus
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -12,15 +13,19 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    # PostgreSQL bağlantısı
+    # PostgreSQL bağlantısı (DATABASE_URL varsa doğrudan onu kullanır — ör. Supabase)
+    database_url_override: str = Field(default="", validation_alias="DATABASE_URL")
     database_host: str = "localhost"
     database_port: int = 5432
     database_username: str = "postgres"
     database_password: str = ""
     database_name: str = "docrag"
+    auto_init_db: bool = True
 
-    # RAG varsayılanları
+    # RAG varsayılanları (EMBEDDING_PROVIDER: local | google)
+    embedding_provider: str = "local"
     embedding_model: str = "google/embeddinggemma-2"
+    google_embedding_model: str = "gemini-embedding-001"
     embedding_dim: int = 768
     chunk_size: int = 512
     chunk_overlap: int = 128
@@ -35,10 +40,12 @@ class Settings(BaseSettings):
     reranker_max_length: int = 512
     reranker_batch_size: int = 8
 
-    # Yerel dikte (Telegram TinyASR ONNX) ayarları
+    # Dikte ayarları (ASR_PROVIDER: local | groq)
     asr_enabled: bool = True
+    asr_provider: str = "local"
     asr_repo_dir: str = ".hf_cache/tinyasr-onnx"
     asr_model_subdir: str = "onnx/tr-az/tr"
+    groq_asr_model: str = "whisper-large-v3-turbo"
     asr_max_audio_mb: int = 15
 
     # Çok sağlayıcılı LLM ayarları (gemini, groq, openrouter, ollama)
@@ -64,10 +71,19 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 60 * 24 * 30 # 30 gün
     auth_cookie_name: str = "docrag_session"
+    cookie_secure: bool = False
+
+    @property
+    def active_embedding_model(self) -> str:
+        if self.embedding_provider.strip().lower() == "google":
+            return self.google_embedding_model
+        return self.embedding_model
 
     @property
     def database_url(self) -> str:
-        """psycopg için güvenli bağlantı adresi üretir."""
+        """DATABASE_URL tanımlıysa doğrudan onu, yoksa yerel parçalardan URI üretir."""
+        if self.database_url_override.strip():
+            return self.database_url_override.strip()
         user = quote_plus(self.database_username)
         password = quote_plus(self.database_password)
         return (

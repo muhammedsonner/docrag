@@ -2,27 +2,61 @@
 
 from __future__ import annotations
 
-from typing import Any
+import re
+from typing import TYPE_CHECKING, Any
 
-from transformers import AutoTokenizer, PreTrainedTokenizerBase
+if TYPE_CHECKING:
+    from transformers import PreTrainedTokenizerBase
 
 
 DEFAULT_MODEL_NAME = "google/embeddinggemma-2"
+
+_SIMPLE_TOKEN_RE = re.compile(r"\S+")
+
+
+class SimpleWordTokenizer:
+    """Bulut (transformers olmadan) ortamlar için hafif, deterministik token yaklaştırıcısı."""
+
+    def encode(self, text: str, add_special_tokens: bool = False) -> list[str]:
+        _ = add_special_tokens
+        if not text:
+            return []
+        pieces: list[str] = []
+        for word in _SIMPLE_TOKEN_RE.findall(text):
+            # Türkçe uzun ekli kelimeler ~4-5 karakterde bir alt-token olur
+            if len(word) <= 6:
+                pieces.append(word)
+            else:
+                for i in range(0, len(word), 5):
+                    pieces.append(word[i : i + 5])
+        return pieces
+
+    def decode(self, tokens: list[str], skip_special_tokens: bool = True) -> str:
+        _ = skip_special_tokens
+        return " ".join(str(t) for t in tokens)
 
 
 def load_tokenizer(
     model_name: str = DEFAULT_MODEL_NAME,
     local_files_only: bool = True,
-) -> PreTrainedTokenizerBase:
-    """Embedding modeliyle uyumlu tokenizer'ı yükler."""
-    return AutoTokenizer.from_pretrained(model_name, local_files_only=local_files_only)
+    use_simple: bool = False,
+) -> Any:
+    """Embedding modeliyle uyumlu tokenizer'ı (veya bulutta hafif yaklaştırıcıyı) yükler."""
+    if use_simple:
+        return SimpleWordTokenizer()
+    try:
+        from transformers import AutoTokenizer
+
+        return AutoTokenizer.from_pretrained(model_name, local_files_only=local_files_only)
+    except ImportError:
+        return SimpleWordTokenizer()
 
 
 def chunk_fixed_size(
     text: str,
     chunk_size: int = 512,
     overlap: int = 0,
-    tokenizer: PreTrainedTokenizerBase | None = None,
+    tokenizer: Any = None,
 ) -> list[dict[str, Any]]:
     """Metni EmbeddingGemma tokenizer ile sabit token boyutunda parçalara ayırır.
 

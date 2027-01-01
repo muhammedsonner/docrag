@@ -13,7 +13,7 @@ import mimetypes
 from backend.chunkers import chunk_recursive, load_tokenizer
 from backend.config import settings
 from backend.db import get_document_by_hash, insert_document_with_chunks, search_similar_chunks, search_hybrid_chunks
-from backend.embeddings import Embedder
+from backend.embeddings import Embedder, GoogleEmbedder
 from backend.parsers import parse_document
 from backend.retrieval import Reranker
 
@@ -34,14 +34,26 @@ class RAGService:
   """DOCX/PDF ingest ve pgvector retrieval akşını yöneten ana servis."""
   
   def __init__(self) -> None:
-    self.tokenizer = load_tokenizer(model_name=settings.embedding_model)
-    self.embedder = Embedder(
+    use_google_emb = settings.embedding_provider.strip().lower() == "google"
+    self.tokenizer = load_tokenizer(
         model_name=settings.embedding_model,
         local_files_only=settings.hf_local_files_only,
-        max_seq_length=settings.chunk_size,
-        num_threads=settings.cpu_num_threads,
-        truncate_dim=settings.embedding_dim if settings.embedding_dim < 768 else None,
+        use_simple=use_google_emb,
     )
+    if use_google_emb:
+      self.embedder = GoogleEmbedder(
+          api_key=settings.gemini_api_key,
+          model_name=settings.google_embedding_model,
+          output_dim=settings.embedding_dim,
+      )
+    else:
+      self.embedder = Embedder(
+          model_name=settings.embedding_model,
+          local_files_only=settings.hf_local_files_only,
+          max_seq_length=settings.chunk_size,
+          num_threads=settings.cpu_num_threads,
+          truncate_dim=settings.embedding_dim if settings.embedding_dim < 768 else None,
+      )
     self.reranker = (
         Reranker(
             model_name=settings.reranker_model,
