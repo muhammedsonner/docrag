@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import time
 from typing import Any
 
@@ -117,11 +118,51 @@ class GoogleEmbedder:
         self.output_dim = output_dim
         self.client = genai.Client(api_key=clean_key)
 
+    @staticmethod
+    def _estimate_tokens(text: str) -> int:
+        # Türkçe metin için muhafazakâr üst tahmin (~2.8 karakter ≈ 1 token)
+        return max(1, len(text) // 3 + 8)
+
+    @staticmethod
+    def _parse_retry_seconds(err_text: str, default: float) -> float:
+        m = re.search(r"retry in\s+(\d+(?:\.\d+)?)s", err_text, flags=re.IGNORECASE)
+        if m:
+            return min(65.0, max(2.0, float(m.group(1)) + 1.5))
+        m2 = re.search(r"'retryDelay':\s*'(\d+)s'", err_text)
+        if m2:
+            return min(65.0, max(2.0, float(m2.group(1)) + 1.5))
+        return default
+
+    def _pack_batches(
+        self,
+        texts: list[str],
+        max_items: int = 32,
+        max_tokens: int = 12000,
+    ) -> list[list[str]]:
+        """Google Free Tier 30.000 TPM sınırını tek istekte aşmayacak paketler üretir."""
+        batches: list[list[str]] = []
+        current: list[str] = []
+        cur_tokens = 0
+
+        for raw in texts:
+            clean = raw if raw and raw.strip() else " "
+            tok = self._estimate_tokens(clean)
+            if current and (len(current) >= max_items or cur_tokens + tok > max_tokens):
+                batches.append(current)
+                current = []
+                cur_tokens = 0
+            current.append(clean)
+            cur_tokens += tok
+
+        if current:
+            batches.append(current)
+        return batches
+
     def _embed_batch(
         self,
         texts: list[str],
         task_type: str,
-        batch_size: int = 100,
+        batch_size: int = 32,
     ) -> np.ndarray:
         if not texts:
             return np.empty((0, self.output_dim), dtype=np.float32)
@@ -133,17 +174,15 @@ class GoogleEmbedder:
             task_type=task_type,
             output_dimensionality=self.output_dim,
         )
-        # Google batchEmbedContents tek istekte 100 metne kadar kabul eder (RPM tasarrufu)
-        effective_batch = min(100, max(1, batch_size))
+        batches = self._pack_batches(texts, max_items=min(32, max(1, batch_size)))
 
-        for i in range(0, len(texts), effective_batch):
-            if i > 0:
-                time.sleep(0.6)
-            batch = [t if t and t.strip() else " " for t in texts[i : i + effective_batch]]
+        for idx, batch in enumerate(batches):
+            if idx > 0:
+                time.sleep(0.4)
 
             response = None
             last_exc: Exception | None = None
-            for attempt, delay in enumerate((3.0, 8.0, 16.0)):
+            for attempt in range(5):
                 try:
                     response = self.client.models.embed_content(
                         model=self.model_name,
@@ -153,11 +192,18 @@ class GoogleEmbedder:
                     break
                 except Exception as exc:
                     last_exc = exc
-                    err_low = str(exc).lower()
-                    is_429 = "429" in err_low or "resource_exhausted" in err_low or "quota" in err_low
-                    if not is_429 or attempt == 2:
+                    err_text = str(exc)
+                    err_low = err_text.lower()
+                    is_429 = (
+                        "429" in err_low
+                        or "resource_exhausted" in err_low
+                        or "quota" in err_low
+                    )
+                    # Günlük (PerDay) kota dolmuşsa beklemek işe yaramaz, hemen bildir
+                    if not is_429 or "perday" in err_low or attempt == 4:
                         raise
-                    time.sleep(delay)
+                    wait_s = self._parse_retry_seconds(err_text, default=12.0 * (attempt + 1))
+                    time.sleep(wait_s)
 
             if response is None:
                 raise RuntimeError(f"Google Embedding başarısız oldu: {last_exc}")
@@ -171,26 +217,25 @@ class GoogleEmbedder:
     def embed_documents(
         self,
         texts: list[str],
-        batch_size: int = 100,
+        batch_size: int = 32,
         show_progress_bar: bool = False,
     ) -> np.ndarray:
         _ = show_progress_bar
-        # Dışarıdan lokal CPU için küçük batch_size (örn. 8) verilse bile API'de 100'lük paketle gönder
         return self._embed_batch(
             texts,
             task_type="RETRIEVAL_DOCUMENT",
-            batch_size=max(batch_size, 100),
+            batch_size=32,
         )
 
     def embed_queries(
         self,
         queries: list[str],
-        batch_size: int = 100,
+        batch_size: int = 32,
         show_progress_bar: bool = False,
     ) -> np.ndarray:
         _ = show_progress_bar
         return self._embed_batch(
             queries,
             task_type="RETRIEVAL_QUERY",
-            batch_size=max(batch_size, 100),
+            batch_size=32,
         )
