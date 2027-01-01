@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import {
   addDocumentsToConversation,
-  askInConversation,
+  askInConversationStream,
   createConversation,
   deleteConversation,
   getConversationMessages,
@@ -261,11 +261,32 @@ export function useAskInConversation() {
       }
 
       try {
-        const res = await askInConversation(convId, {
+        const res = await askInConversationStream(convId, {
           query: cleanQuery,
           targetDocumentIds: cleanTargets.length > 0 ? cleanTargets : null,
           searchMode,
           provider: provider || null,
+          onStatus: (statusPayload) => {
+            useUiStore.getState().updatePendingAsk(convId, {
+              statusText: statusPayload?.message || '',
+              streamStage: statusPayload?.stage || 'searching',
+            })
+          },
+          onSources: (sourcesPayload) => {
+            useUiStore.getState().updatePendingAsk(convId, {
+              streamSources: sourcesPayload?.sources || [],
+              streamSearchMode: sourcesPayload?.search_mode || searchMode,
+            })
+          },
+          onMeta: (metaPayload) => {
+            useUiStore.getState().updatePendingAsk(convId, {
+              streamProvider: metaPayload?.provider || null,
+              streamModel: metaPayload?.model || null,
+            })
+          },
+          onToken: (delta) => {
+            useUiStore.getState().appendPendingToken(convId, delta)
+          },
         })
 
         queryClient.setQueryData(convKeys.all, (old = []) => [

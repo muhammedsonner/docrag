@@ -302,7 +302,7 @@ function Workspace() {
       <Sidebar onPickFile={handlePickFile} />
 
       <div ref={workspaceRef} className="flex-1 min-w-0 flex">
-        <main className="flex-1 min-w-0 flex flex-col">
+        <main className="flex-1 min-w-0 h-full overflow-y-auto flex flex-col">
           <ChatHeader
             title={headerTitle}
             showViewerButton={(!isEmptyChat && !isNotFoundConv) || viewerOpen}
@@ -311,7 +311,7 @@ function Workspace() {
           />
 
           {(uploadingFileName || notice) && (
-            <div className="px-7 pb-2 shrink-0">
+            <div className="sticky top-[56px] z-20 px-7 pb-2 shrink-0">
               <div className="max-w-3xl mx-auto">
                 {uploadingFileName ? (
                   <div className="flex items-center gap-2 rounded-xl bg-accent-soft px-3.5 py-2 text-[12.5px] text-accent-ink">
@@ -409,7 +409,7 @@ function Workspace() {
             <>
               <div
                 key={`messages-${conversationId || 'chat'}`}
-                className="flex-1 min-h-0 flex flex-col animate-[fadeIn_180ms_ease-out]"
+                className="flex-1 flex flex-col animate-[fadeIn_180ms_ease-out]"
               >
                 <MessageList
                   messages={serverMessages}

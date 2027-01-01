@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 import re
 from typing import Any
 
@@ -9,13 +10,15 @@ from openai import APIConnectionError, APIStatusError, APITimeoutError, BadReque
 
 from backend.config import settings
 
-SYSTEM_PROMPT = """Sen yalnızca verilen belge parçalarına dayanarak soruları yanıtlayan bir asistansın.
+SYSTEM_PROMPT = """Sen verilen belge parçalarına dayanarak soruları anlaşılır, açıklayıcı ve kapsamlı biçimde yanıtlayan bir araştırma asistanısın.
 
 Kurallar:
-1. Yalnızca aşağıda verilen [Kaynak N] parçalarındaki bilgileri kullan. Genel bilginden ekleme yapma veya tahmin yürütme.
-2. Sorunun cevabı kaynaklarda yoksa açıkça "Yüklenen belgelerde bu soruya ait bilgi bulunamadı." de.
-3. Verdiğin her bilginin sonuna ilgili kaynağı [Kaynak 1], [Kaynak 2] biçiminde ekle.
-4. Türkçe, açık ve doğrudan cevap ver."""
+1. Yalnızca aşağıda verilen [Kaynak N] parçalarındaki bilgilere dayan. Kaynaklarda yer almayan yeni bilgi, sayı veya varsayım uydurma.
+2. Soruyu tek cümleyle geçiştirmek yerine; kaynaklarda bulunan ilgili bağlamı, gerekçeleri, teknik detayları ve sayısal verileri bir araya getirerek akıcı ve bütünlüklü bir açıklama yap.
+3. Çok boyutlu veya kapsamlı sorularda önce kısa bir özet cümle ver, ardından madde işaretleri veya kısa alt başlıklarla detaylandır. Tekil ve net bir bilgi sorulmuşsa cevabı doğrudan verip kaynakta varsa 1-2 cümlelik ilgili bağlam ekle.
+4. Aktardığın her bilginin veya maddenin sonuna ilgili kaynağı [Kaynak 1], [Kaynak 2] biçiminde ekle.
+5. Sorunun cevabı kaynaklarda yer almıyorsa uydurma yapmadan elindeki belgelerde bu bilginin bulunmadığını doğal bir dille belirt; uygunsa belgelerin kapsadığı konulardan kısaca söz ederek yönlendirme yap.
+6. Doğal, akıcı ve profesyonel bir Türkçe kullan."""
 
 PROVIDER_URLS: dict[str, str] = {
     "gemini": "https://generativelanguage.googleapis.com/v1beta/openai/",
@@ -25,7 +28,7 @@ PROVIDER_URLS: dict[str, str] = {
 
 DEFAULT_PROVIDER_MODELS: dict[str, str] = {
     "gemini": "gemini-3.5-flash-lite",
-    "groq": "llama-3.3-70b-versatile",
+    "groq": "openai/gpt-oss-120b",
     "openrouter": "openrouter/free",
     "ollama": "gemma3:4b",
 }
@@ -41,6 +44,80 @@ def build_context(hits: list[dict[str, Any]]) -> str:
             f"{hit['text']}"
         )
     return "\n\n---\n\n".join(blocks)
+
+
+class _ThoughtStreamFilter:
+    """Akış (stream) içindeki <thought>/<think> düşünme bloklarını canlı temizler."""
+
+    _TAGS: tuple[tuple[str, str], ...] = (
+        ("<thought>", "</thought>"),
+        ("<think>", "</think>"),
+    )
+    _MAX_OPEN_LEN = max(len(open_tag) for open_tag, _ in _TAGS)
+
+    def __init__(self) -> None:
+        self._buf = ""
+        self._active_close: str | None = None
+        self._started = False
+
+    def feed(self, chunk: str) -> str:
+        if not chunk:
+            return ""
+        self._buf += chunk
+        out: list[str] = []
+
+        while self._buf:
+            if self._active_close is not None:
+                close_tag = self._active_close
+                end_idx = self._buf.find(close_tag)
+                if end_idx != -1:
+                    self._buf = self._buf[end_idx + len(close_tag):]
+                    self._active_close = None
+                    continue
+                if len(self._buf) > len(close_tag):
+                    self._buf = self._buf[-(len(close_tag) - 1):]
+                break
+
+            earliest_idx = -1
+            matched_pair: tuple[str, str] | None = None
+            for open_tag, close_tag in self._TAGS:
+                idx = self._buf.find(open_tag)
+                if idx != -1 and (earliest_idx == -1 or idx < earliest_idx):
+                    earliest_idx = idx
+                    matched_pair = (open_tag, close_tag)
+
+            if matched_pair is not None:
+                open_tag, close_tag = matched_pair
+                if earliest_idx > 0:
+                    out.append(self._buf[:earliest_idx])
+                self._buf = self._buf[earliest_idx + len(open_tag):]
+                self._active_close = close_tag
+                continue
+
+            keep = self._MAX_OPEN_LEN - 1
+            if len(self._buf) > keep:
+                out.append(self._buf[:-keep])
+                self._buf = self._buf[-keep:]
+            break
+
+        text = "".join(out)
+        if not self._started and text:
+            text = text.lstrip()
+            if text:
+                self._started = True
+        return text
+
+    def flush(self) -> str:
+        if self._active_close is not None or not self._buf:
+            self._buf = ""
+            return ""
+        text = self._buf
+        self._buf = ""
+        if not self._started:
+            text = text.lstrip()
+            if text:
+                self._started = True
+        return text
 
 
 class LLMService:
@@ -110,7 +187,61 @@ class LLMService:
                 raise
 
         raw_answer = response.choices[0].message.content or ""
-        return re.sub(r"<thought>.*?</thought>", "", raw_answer, flags=re.DOTALL).strip()
+        return re.sub(r"<(?:thought|think)>.*?</(?:thought|think)>", "", raw_answer, flags=re.DOTALL).strip()
+
+    def _stream_model(
+        self,
+        provider: str,
+        model_name: str,
+        user_content: str,
+    ) -> Iterator[str]:
+        client = self.clients.get(provider)
+        if client is None:
+            raise ValueError(
+                f"'{provider}' sağlayıcısı için API anahtarı tanımlı değil. "
+                f"Kullanılabilir sağlayıcılar: {self.configured_providers}"
+            )
+
+        try:
+            stream = client.chat.completions.create(
+                model=model_name,
+                temperature=self.temperature,
+                stream=True,
+                messages=[
+                    {"role": "system", "content": SYSTEM_PROMPT},
+                    {"role": "user", "content": user_content},
+                ],
+            )
+        except BadRequestError as exc:
+            err_text = str(exc).lower()
+            if "developer instruction" in err_text or "system" in err_text:
+                stream = client.chat.completions.create(
+                    model=model_name,
+                    temperature=self.temperature,
+                    stream=True,
+                    messages=[
+                        {"role": "user", "content": f"{SYSTEM_PROMPT}\n\n{user_content}"},
+                    ],
+                )
+            else:
+                raise
+
+        thought_filter = _ThoughtStreamFilter()
+        for event in stream:
+            choices = getattr(event, "choices", None)
+            if not choices:
+                continue
+            delta = getattr(choices[0], "delta", None)
+            content = getattr(delta, "content", None) if delta is not None else None
+            if not content:
+                continue
+            cleaned = thought_filter.feed(content)
+            if cleaned:
+                yield cleaned
+
+        tail = thought_filter.flush()
+        if tail:
+            yield tail
 
     def _build_candidates(
         self,
@@ -156,6 +287,62 @@ class LLMService:
                 answer = self._call_model(cand_provider, cand_model, user_content)
                 return answer, cand_provider, cand_model
             except (APIStatusError, APITimeoutError, APIConnectionError, ValueError) as exc:
+                errors.append(f"{cand_provider}:{cand_model} -> {exc}")
+                continue
+
+        if len(candidates) == 1:
+            raise RuntimeError(f"LLM çağrısı başarısız oldu: {errors[0]}")
+        raise RuntimeError("Tüm LLM modelleri başarısız oldu: " + " | ".join(errors))
+
+    def stream_answer(
+        self,
+        query: str,
+        hits: list[dict[str, Any]],
+        provider: str | None = None,
+        model: str | None = None,
+    ) -> Iterator[tuple[str, Any]]:
+        """Cevabı token parçaları halinde akıtır: ('meta'|'token'|'done', payload)."""
+        candidates = self._build_candidates(provider, model)
+
+        if not hits:
+            first_p, first_m = candidates[0]
+            fallback_msg = "Yüklenen belgelerde bu soruya ait bilgi bulunamadı."
+            yield ("meta", {"provider": first_p, "model": first_m})
+            yield ("token", fallback_msg)
+            yield ("done", {"answer": fallback_msg, "provider": first_p, "model": first_m})
+            return
+
+        context = build_context(hits)
+        user_content = f"Kaynaklar:\n\n{context}\n\nSoru: {query}"
+
+        errors: list[str] = []
+        for cand_provider, cand_model in candidates:
+            emitted_parts: list[str] = []
+            try:
+                for token in self._stream_model(cand_provider, cand_model, user_content):
+                    if not emitted_parts:
+                        yield ("meta", {"provider": cand_provider, "model": cand_model})
+                    emitted_parts.append(token)
+                    yield ("token", token)
+
+                full_answer = "".join(emitted_parts).strip()
+                if not full_answer:
+                    raise RuntimeError("Model boş yanıt döndürdü.")
+
+                yield (
+                    "done",
+                    {
+                        "answer": full_answer,
+                        "provider": cand_provider,
+                        "model": cand_model,
+                    },
+                )
+                return
+            except (APIStatusError, APITimeoutError, APIConnectionError, ValueError, RuntimeError) as exc:
+                if emitted_parts:
+                    raise RuntimeError(
+                        f"Akış yarıda kesildi ({cand_provider}:{cand_model}): {exc}"
+                    ) from exc
                 errors.append(f"{cand_provider}:{cand_model} -> {exc}")
                 continue
 

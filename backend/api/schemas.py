@@ -83,6 +83,7 @@ class SearchHit(BaseModel):
   token_count: int
   similarity: float
   rrf_score: float | None = None
+  rerank_score: float | None = None
 
 
 class SearchResponse(BaseModel):
@@ -161,3 +162,16 @@ class ConversationAskResponse(BaseModel):
   conversation: ConversationOut
   user_message: MessageOut
   assistant_message: MessageOut
+
+
+class TranscribeStatusResponse(BaseModel):
+  enabled: bool
+  ready: bool
+  model: str
+  model_dir: str
+
+
+class TranscribeResponse(BaseModel):
+  text: str
+  model: str
+  duration_ms: int

@@ -18,6 +18,7 @@ import {
   ChevronRight,
   Copy,
   FileText,
+  Loader2,
 } from 'lucide-react'
 import { useUiStore } from '../stores/useUiStore.js'
 import CodeBlock from './CodeBlock.jsx'
@@ -102,7 +103,10 @@ function injectCitations(children, activeCite, onCiteClick, prefix = 'c') {
   })
 }
 
-const AssistantMessage = memo(function AssistantMessage({ message }) {
+const AssistantMessage = memo(function AssistantMessage({
+  message,
+  isStreaming = false,
+}) {
   const [expanded, setExpanded] = useState(false)
   const [copiedAnswer, setCopiedAnswer] = useState(false)
   const sources = message.sources || EMPTY_SOURCES
@@ -160,8 +164,11 @@ const AssistantMessage = memo(function AssistantMessage({ message }) {
           {children}
         </ul>
       ),
-      ol: ({ children }) => (
-        <ol className="space-y-1.5 pl-5 list-decimal marker:text-accent/70 marker:font-mono marker:text-[12.5px]">
+      ol: ({ children, start }) => (
+        <ol
+          start={start}
+          className="space-y-1.5 pl-5 list-decimal marker:text-accent/70 marker:font-mono marker:text-[12.5px]"
+        >
           {children}
         </ol>
       ),
@@ -254,6 +261,12 @@ const AssistantMessage = memo(function AssistantMessage({ message }) {
         >
           {message.answer || ''}
         </ReactMarkdown>
+        {isStreaming && (
+          <span
+            aria-hidden="true"
+            className="inline-block w-1.5 h-4 align-middle bg-accent/70 animate-pulse rounded-xs"
+          />
+        )}
       </div>
 
       {/* Ayırt edici kaynak & meta alt çubuğu */}
@@ -277,28 +290,45 @@ const AssistantMessage = memo(function AssistantMessage({ message }) {
                 <ChevronRight className="size-3.5 opacity-75" />
               )}
             </button>
+          ) : isStreaming ? (
+            <span className="inline-flex items-center gap-1.5 text-[12px] text-muted">
+              <Loader2 className="size-3 animate-spin text-accent" />
+              <span>Yanıt akıyor…</span>
+            </span>
           ) : (
             <span className="text-[12px] text-muted">Kaynak eşleşmedi</span>
           )}
 
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="text-[11px] font-mono text-muted truncate">
-              {message.model} · {modeLabel}
-            </span>
+            {isStreaming ? (
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-mono text-muted truncate">
+                <Loader2 className="size-3 animate-spin text-accent shrink-0" />
+                <span>
+                  {message.model ? `${message.model} · ` : ''}
+                  {modeLabel}
+                </span>
+              </span>
+            ) : (
+              <>
+                <span className="text-[11px] font-mono text-muted truncate">
+                  {message.model} · {modeLabel}
+                </span>
 
-            <button
-              type="button"
-              onClick={handleCopyAnswer}
-              title="Yanıtı kopyala"
-              aria-label="Yanıtı kopyala"
-              className="p-1 rounded-md text-muted hover:text-ink hover:bg-sidebar transition-colors cursor-pointer shrink-0"
-            >
-              {copiedAnswer ? (
-                <Check className="size-3.5 text-accent" />
-              ) : (
-                <Copy className="size-3.5" />
-              )}
-            </button>
+                <button
+                  type="button"
+                  onClick={handleCopyAnswer}
+                  title="Yanıtı kopyala"
+                  aria-label="Yanıtı kopyala"
+                  className="p-1 rounded-md text-muted hover:text-ink hover:bg-sidebar transition-colors cursor-pointer shrink-0"
+                >
+                  {copiedAnswer ? (
+                    <Check className="size-3.5 text-accent" />
+                  ) : (
+                    <Copy className="size-3.5" />
+                  )}
+                </button>
+              </>
+            )}
           </div>
         </div>
 

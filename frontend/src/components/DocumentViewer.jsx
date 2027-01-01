@@ -158,22 +158,20 @@ export default function DocumentViewer({
               <button
                 type="button"
                 onClick={() => setViewerMode('original')}
-                className={`px-2 py-0.5 rounded text-[11px] font-medium cursor-pointer transition-colors ${
-                  viewMode === 'original'
-                    ? 'bg-paper text-accent-ink'
-                    : 'text-muted hover:text-ink'
-                }`}
+                className={`px-2 py-0.5 rounded text-[11px] font-medium cursor-pointer transition-colors ${viewMode === 'original'
+                  ? 'bg-paper text-accent-ink'
+                  : 'text-muted hover:text-ink'
+                  }`}
               >
                 Orijinal
               </button>
               <button
                 type="button"
                 onClick={() => setViewerMode('text')}
-                className={`px-2 py-0.5 rounded text-[11px] font-medium cursor-pointer transition-colors ${
-                  viewMode === 'text'
-                    ? 'bg-paper text-accent-ink'
-                    : 'text-muted hover:text-ink'
-                }`}
+                className={`px-2 py-0.5 rounded text-[11px] font-medium cursor-pointer transition-colors ${viewMode === 'text'
+                  ? 'bg-paper text-accent-ink'
+                  : 'text-muted hover:text-ink'
+                  }`}
               >
                 Metin
               </button>
@@ -218,9 +216,8 @@ export default function DocumentViewer({
             <iframe
               src={getDocumentFileUrl(doc.id)}
               title={doc.title}
-              className={`w-full h-full border-0 bg-paper ${
-                isResizing ? 'pointer-events-none' : ''
-              }`}
+              className={`w-full h-full border-0 bg-paper ${isResizing ? 'pointer-events-none' : ''
+                }`}
             />
           ) : hasFile && isDocx ? (
             <DocxPreview
@@ -295,17 +292,15 @@ export default function DocumentViewer({
                     ref={(el) => {
                       chunkRefs.current[chunk.chunk_index] = el
                     }}
-                    className={`rounded-lg px-4 py-3 border-l-[3px] transition-colors ${
-                      isActive
-                        ? 'bg-accent-soft border-accent'
-                        : 'bg-transparent border-transparent'
-                    }`}
+                    className={`rounded-lg px-4 py-3 border-l-[3px] transition-colors ${isActive
+                      ? 'bg-accent-soft border-accent'
+                      : 'bg-transparent border-transparent'
+                      }`}
                   >
                     {sectionText && (
                       <p
-                        className={`text-[11.5px] font-medium mb-1 ${
-                          isActive ? 'text-accent-ink' : 'text-muted'
-                        }`}
+                        className={`text-[11.5px] font-medium mb-1 ${isActive ? 'text-accent-ink' : 'text-muted'
+                          }`}
                       >
                         {sectionText}
                       </p>
@@ -328,6 +323,15 @@ export default function DocumentViewer({
                               <>
                                 <span>·</span>
                                 <span>rrf {activeHit.rrf_score.toFixed(3)}</span>
+                              </>
+                            )}
+                          {activeHit.rerank_score !== null &&
+                            activeHit.rerank_score !== undefined && (
+                              <>
+                                <span>·</span>
+                                <span>
+                                  rerank {activeHit.rerank_score.toFixed(2)}
+                                </span>
                               </>
                             )}
                         </>

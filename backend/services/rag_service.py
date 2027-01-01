@@ -15,6 +15,7 @@ from backend.config import settings
 from backend.db import get_document_by_hash, insert_document_with_chunks, search_similar_chunks, search_hybrid_chunks
 from backend.embeddings import Embedder
 from backend.parsers import parse_document
+from backend.retrieval import Reranker
 
 
 def compute_file_hash(path: Path) -> str:
@@ -33,11 +34,24 @@ class RAGService:
   """DOCX/PDF ingest ve pgvector retrieval akşını yöneten ana servis."""
   
   def __init__(self) -> None:
-    self.tokenizer = load_tokenizer(model_name = settings.embedding_model)
+    self.tokenizer = load_tokenizer(model_name=settings.embedding_model)
     self.embedder = Embedder(
         model_name=settings.embedding_model,
+        local_files_only=settings.hf_local_files_only,
         max_seq_length=settings.chunk_size,
-        truncate_dim=settings.embedding_dim if settings.embedding_dim < 768 else None
+        num_threads=settings.cpu_num_threads,
+        truncate_dim=settings.embedding_dim if settings.embedding_dim < 768 else None,
+    )
+    self.reranker = (
+        Reranker(
+            model_name=settings.reranker_model,
+            max_length=settings.reranker_max_length,
+            num_threads=settings.cpu_num_threads,
+            batch_size=settings.reranker_batch_size,
+            local_files_only=settings.hf_local_files_only,
+        )
+        if settings.reranker_enabled
+        else None
     )
 
   def ingest_document(self, user_id: UUID, file_path: str | Path, title: str | None = None) -> dict[str, Any]:
@@ -50,6 +64,8 @@ class RAGService:
     file_hash = compute_file_hash(path)
     existing = get_document_by_hash(user_id, file_hash)
     
+
+
     if existing is not None:
       return {
         "document_id": existing['id'],
@@ -64,6 +80,7 @@ class RAGService:
     chunks = chunk_recursive(
       blocks,
       chunk_size=settings.chunk_size,
+      overlap=settings.chunk_overlap,
       tokenizer=self.tokenizer
     )
 
@@ -109,27 +126,37 @@ class RAGService:
       top_k: int | None = None,
       document_id: UUID | None = None,
       document_ids: list[UUID] | None = None,
-      mode: str = "hybrid"
+      mode: str = "hybrid",
+      use_reranker: bool | None = None
     ) -> list[dict[str, Any]]:
     """Kullanıcı sorusunu hybrid (vektör + FTS + RRF) veya yalnızca vektör ile arar."""
 
     k = top_k if top_k is not None else settings.top_k
+    should_rerank = (self.reranker is not None) if use_reranker is None else (use_reranker and self.reranker is not None)
+    fetch_k = max(k, settings.reranker_candidate_k) if should_rerank else k
+
     query_emb = self.embedder.embed_queries([query])[0]
 
     if mode == "vector":
-      return search_similar_chunks(
+
+      hits = search_similar_chunks(
         user_id=user_id,
         query_embedding=query_emb,
-        top_k=k,
+        top_k=fetch_k,
         document_id=document_id,
-        document_ids=document_ids,
+        document_ids=document_ids
+      )
+    else:
+      hits = search_hybrid_chunks(
+        user_id=user_id,
+        query_text=query,
+        query_embedding=query_emb,
+        top_k=fetch_k,
+        document_id=document_id,
+        document_ids=document_ids
       )
 
-    return search_hybrid_chunks(
-      user_id=user_id,
-      query_text=query,
-      query_embedding=query_emb, 
-      top_k=k, 
-      document_id=document_id,
-      document_ids=document_ids,
-    )
+    if should_rerank and hits:
+      return self.reranker.rerank(query=query, hits=hits, top_k=k)
+
+    return hits[:k]

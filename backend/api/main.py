@@ -1,7 +1,9 @@
 """docrag FastAPI uygulaması."""
 
+import json
+from time import perf_counter
 from urllib.parse import quote
-from fastapi.responses import Response
+from fastapi.responses import Response, StreamingResponse
 
 from typing import Any
 from uuid import UUID
@@ -35,7 +37,9 @@ from backend.api.schemas import (
     ConversationOut,
     MessageOut,
     ConversationAskRequest,
-    ConversationAskResponse
+    ConversationAskResponse,
+    TranscribeStatusResponse,
+    TranscribeResponse
 )
 
 from backend.db import (
@@ -61,7 +65,7 @@ from backend.db import (
 
 from backend.config import settings
 from backend.parsers import SUPPORTED_EXTENSIONS
-from backend.services import LLMService, RAGService
+from backend.services import ASRNotReadyError, ASRService, LLMService, RAGService
 from backend.services.auth_service import(
     create_access_token,
     hash_password,
@@ -75,6 +79,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     init_db()
     app.state.rag = RAGService()
     app.state.llm = LLMService()
+    app.state.asr = ASRService()
     yield
 
 
@@ -395,6 +400,45 @@ def remove_conversation(
     return {"deleted": True, "conversation_id": conversation_id}
 
 
+def _sse_event(event: str, data: dict[str, Any]) -> str:
+    """Server-Sent Events (SSE) çerçevesi üretir."""
+    return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+
+def _resolve_conversation_scope(
+    user_id: UUID,
+    conv: dict[str, Any],
+    payload: ConversationAskRequest,
+) -> list[UUID] | None:
+    """Sohbet kapsamı ve @ hedef belge kısıtlarını doğrular."""
+    conv_doc_ids = list(conv.get("document_ids") or [])
+    if not conv_doc_ids and conv.get("document_id") is not None:
+        conv_doc_ids = [conv["document_id"]]
+
+    if payload.target_document_ids:
+        target_ids = list(dict.fromkeys(payload.target_document_ids))
+        if not documents_exist_for_user(user_id, target_ids):
+            raise HTTPException(status_code=404, detail="Hedef belge bulunamadı.")
+        if conv_doc_ids and any(doc_id not in conv_doc_ids for doc_id in target_ids):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Yalnızca bu sohbetteki belgeler @ ile hedeflenebilir. Yeni belge eklemek için + menüsünü kullanın.",
+            )
+        return target_ids
+
+    if payload.document_id is not None:
+        if not document_exists_for_user(user_id, payload.document_id):
+            raise HTTPException(status_code=404, detail="Belge bulunamadı.")
+        if conv_doc_ids and payload.document_id not in conv_doc_ids:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Yalnızca bu sohbetteki belgeler hedeflenebilir.",
+            )
+        return [payload.document_id]
+
+    return conv_doc_ids if conv_doc_ids else None
+
+
 @app.post("/api/conversations/{conversation_id}/ask", response_model=ConversationAskResponse)
 def ask_in_conversation(
     request: Request,
@@ -408,20 +452,7 @@ def ask_in_conversation(
     if conv is None:
         raise HTTPException(status_code=404, detail="Sohbet bulunamadı.")
 
-    if payload.target_document_ids:
-        target_ids = list(dict.fromkeys(payload.target_document_ids))
-        if not documents_exist_for_user(user_id, target_ids):
-            raise HTTPException(status_code=404, detail="Hedef belge bulunamadı.")
-        scope_doc_ids: list[UUID] | None = target_ids
-    elif payload.document_id is not None:
-        if not document_exists_for_user(user_id, payload.document_id):
-            raise HTTPException(status_code=404, detail="Belge bulunamadı.")
-        scope_doc_ids = [payload.document_id]
-    else:
-        conv_doc_ids = list(conv.get("document_ids") or [])
-        if not conv_doc_ids and conv.get("document_id") is not None:
-            conv_doc_ids = [conv["document_id"]]
-        scope_doc_ids = conv_doc_ids if conv_doc_ids else None
+    scope_doc_ids = _resolve_conversation_scope(user_id, conv, payload)
 
     rag: RAGService = request.app.state.rag
     llm: LLMService = request.app.state.llm
@@ -479,4 +510,200 @@ def ask_in_conversation(
         conversation=ConversationOut(**conv),
         user_message=MessageOut(**user_msg),
         assistant_message=MessageOut(**assistant_msg)
+    )
+
+
+@app.post("/api/conversations/{conversation_id}/ask/stream")
+def ask_in_conversation_stream(
+    request: Request,
+    conversation_id: UUID,
+    payload: ConversationAskRequest,
+    current_user: dict[str, Any] = Depends(get_current_user),
+) -> StreamingResponse:
+    """Sohbet sorusunu SSE (Server-Sent Events) üzerinden token token yanıtlar."""
+    user_id: UUID = current_user["id"]
+    conv = get_conversation(user_id, conversation_id)
+
+    if conv is None:
+        raise HTTPException(status_code=404, detail="Sohbet bulunamadı.")
+
+    scope_doc_ids = _resolve_conversation_scope(user_id, conv, payload)
+    rag: RAGService = request.app.state.rag
+    llm: LLMService = request.app.state.llm
+
+    def event_stream():
+        nonlocal conv
+        try:
+            yield _sse_event(
+                "status",
+                {"stage": "searching", "message": "Kaynaklar taranıyor ve yeniden sıralanıyor..."},
+            )
+
+            hits = rag.search(
+                user_id=user_id,
+                query=payload.query,
+                top_k=payload.top_k,
+                document_ids=scope_doc_ids,
+                mode=payload.search_mode,
+            )
+            serialized_sources = [SearchHit(**h).model_dump(mode="json") for h in hits]
+
+            yield _sse_event(
+                "sources",
+                {"sources": serialized_sources, "search_mode": payload.search_mode},
+            )
+            yield _sse_event(
+                "status",
+                {"stage": "generating", "message": "Yanıt hazırlanıyor..."},
+            )
+
+            final_data: dict[str, Any] | None = None
+            for kind, data in llm.stream_answer(
+                query=payload.query,
+                hits=hits,
+                provider=payload.provider,
+                model=payload.model,
+            ):
+                if kind == "meta":
+                    yield _sse_event("meta", data)
+                elif kind == "token":
+                    yield _sse_event("token", {"delta": data})
+                elif kind == "done":
+                    final_data = data
+
+            if final_data is None:
+                raise RuntimeError("Model akışı tamamlanmadan sonlandı.")
+
+            user_msg = add_message(
+                conversation_id=conversation_id,
+                role="user",
+                content=payload.query,
+            )
+            assistant_msg = add_message(
+                conversation_id=conversation_id,
+                role="assistant",
+                content=final_data["answer"],
+                provider=final_data["provider"],
+                model=final_data["model"],
+                search_mode=payload.search_mode,
+                sources=serialized_sources,
+            )
+
+            if conv["title"] == "Yeni sohbet":
+                auto_title = payload.query.strip().replace("\n", " ")
+                if len(auto_title) > 50:
+                    auto_title = auto_title[:50].rstrip() + "..."
+                conv = update_conversation(user_id, conversation_id, title=auto_title) or conv
+            else:
+                conv = get_conversation(user_id, conversation_id) or conv
+
+            done_response = ConversationAskResponse(
+                conversation=ConversationOut(**conv),
+                user_message=MessageOut(**user_msg),
+                assistant_message=MessageOut(**assistant_msg),
+            )
+            yield _sse_event("done", done_response.model_dump(mode="json"))
+        except Exception as exc:
+            if _is_rate_limit_error(exc):
+                yield _sse_event(
+                    "error",
+                    {
+                        "status": status.HTTP_429_TOO_MANY_REQUESTS,
+                        "detail": f"Model istek limiti (RPM/RPD) aşıldı: {exc}",
+                    },
+                )
+            else:
+                yield _sse_event(
+                    "error",
+                    {
+                        "status": status.HTTP_502_BAD_GATEWAY,
+                        "detail": f"LLM hatası: {exc}",
+                    },
+                )
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+# --- Speech-to-Text (Dikte / TinyASR ONNX) ---
+
+@app.get("/api/transcribe/status", response_model=TranscribeStatusResponse)
+def get_transcribe_status(
+    request: Request,
+    current_user: dict[str, Any] = Depends(get_current_user),
+) -> TranscribeStatusResponse:
+    _ = current_user
+    asr: ASRService = request.app.state.asr
+    return TranscribeStatusResponse(**asr.status_info())
+
+
+@app.post("/api/transcribe", response_model=TranscribeResponse)
+async def transcribe_audio(
+    request: Request,
+    file: UploadFile = File(...),
+    current_user: dict[str, Any] = Depends(get_current_user),
+) -> TranscribeResponse:
+    """Tarayıcıdan gelen 16 kHz mono WAV ses kaydını yerel TinyASR (ONNX) ile metne çevirir."""
+    _ = current_user
+    asr: ASRService = request.app.state.asr
+
+    if not asr.enabled:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Dikte özelliği sunucuda devre dışı (ASR_ENABLED=false).",
+        )
+
+    if not asr.is_ready:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Dikte modeli henüz indirilmedi. TinyASR (tr-az) modelini .hf_cache/tinyasr-onnx içine indirin.",
+        )
+
+    content = await file.read()
+    if not content:
+        raise HTTPException(status_code=400, detail="Boş ses kaydı gönderildi.")
+
+    max_bytes = settings.asr_max_audio_mb * 1024 * 1024
+    if len(content) > max_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"Ses dosyası çok büyük (üst sınır: {settings.asr_max_audio_mb} MB).",
+        )
+
+    suffix = Path(file.filename or "recording.wav").suffix.lower() or ".wav"
+    if suffix not in {".wav", ".webm", ".ogg", ".mp3", ".m4a"}:
+        suffix = ".wav"
+
+    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+        tmp.write(content)
+        tmp_path = Path(tmp.name)
+
+    try:
+        t0 = perf_counter()
+        text = asr.transcribe_file(tmp_path)
+        elapsed_ms = int((perf_counter() - t0) * 1000)
+    except ASRNotReadyError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Ses metne çevrilirken hata oluştu: {exc}",
+        ) from exc
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+    return TranscribeResponse(
+        text=text,
+        model=asr.model_label,
+        duration_ms=elapsed_ms,
     )

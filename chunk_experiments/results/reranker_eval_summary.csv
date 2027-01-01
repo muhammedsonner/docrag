@@ -1,0 +1,7 @@
+set,model,candidate_k,load_sec,ram_delta_mb,rerank_med_ms,rerank_avg_ms,belge_isabet_1,recall_1,recall_3,recall_5,mrr,ndcg_5
+multi_doc_5,baseline_e5_ov128,15,0.0,0.0,0.0,0.0,95.0,65.0,85.0,95.0,0.763,0.7516
+single_large_doc,baseline_e5_ov128,15,0.0,0.0,0.0,0.0,100.0,80.0,93.33,100.0,0.8833,0.9075
+multi_doc_5,mmarco_minilm,15,2.55,731.3,2211.0,2222.7,100.0,100.0,100.0,100.0,1.0,0.9234
+single_large_doc,mmarco_minilm,15,2.55,731.3,2116.5,2161.9,100.0,100.0,100.0,100.0,1.0,0.9946
+multi_doc_5,gte_multilingual,15,2.73,1436.2,9449.8,9584.2,100.0,95.0,100.0,100.0,0.9667,0.9244
+single_large_doc,gte_multilingual,15,2.73,1436.2,9079.8,9308.0,100.0,93.33,100.0,100.0,0.9667,0.9754

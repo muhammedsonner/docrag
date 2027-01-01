@@ -182,6 +182,33 @@ export const useUiStore = create(
           }
         }),
 
+      updatePendingAsk: (convId, patch) =>
+        set((state) => {
+          const current = state.pendingAsks[convId]
+          if (!current) return state
+          return {
+            pendingAsks: {
+              ...state.pendingAsks,
+              [convId]: { ...current, ...patch },
+            },
+          }
+        }),
+
+      appendPendingToken: (convId, delta) =>
+        set((state) => {
+          const current = state.pendingAsks[convId]
+          if (!current || !delta) return state
+          return {
+            pendingAsks: {
+              ...state.pendingAsks,
+              [convId]: {
+                ...current,
+                streamText: (current.streamText || '') + delta,
+              },
+            },
+          }
+        }),
+
       clearPendingAsk: (convId) =>
         set((state) => {
           if (!(convId in state.pendingAsks)) return state

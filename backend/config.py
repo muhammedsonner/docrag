@@ -23,16 +23,32 @@ class Settings(BaseSettings):
     embedding_model: str = "google/embeddinggemma-2"
     embedding_dim: int = 768
     chunk_size: int = 512
+    chunk_overlap: int = 128
     top_k: int = 5
+    cpu_num_threads: int = 8
+    hf_local_files_only: bool = True
+
+    # Cross-Encoder Reranker ayarları
+    reranker_enabled: bool = True
+    reranker_model: str = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
+    reranker_candidate_k: int = 25
+    reranker_max_length: int = 512
+    reranker_batch_size: int = 8
+
+    # Yerel dikte (Telegram TinyASR ONNX) ayarları
+    asr_enabled: bool = True
+    asr_repo_dir: str = ".hf_cache/tinyasr-onnx"
+    asr_model_subdir: str = "onnx/tr-az/tr"
+    asr_max_audio_mb: int = 15
 
     # Çok sağlayıcılı LLM ayarları (gemini, groq, openrouter, ollama)
     llm_provider: str = "gemini"
     llm_model: str = "gemini-3.5-flash-lite"
-    llm_temperature: float = 0.2
+    llm_temperature: float = 0.3
     llm_fallback_chain: str = (
         "gemini:gemini-3.5-flash-lite,"
         "gemini:gemini-3.1-flash-lite,"
-        "groq:llama-3.3-70b-versatile,"
+        "groq:openai/gpt-oss-120b,"
         "openrouter:openrouter/free,"
         "gemini:gemma-4-26b-a4b-it"
     )

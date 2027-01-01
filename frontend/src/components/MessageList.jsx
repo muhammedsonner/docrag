@@ -19,10 +19,16 @@ export default function MessageList({
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages.length, pendingAsk?.tempId, failedAsk?.tempId, error])
 
+  useEffect(() => {
+    if (pendingAsk?.streamText) {
+      bottomRef.current?.scrollIntoView({ behavior: 'auto' })
+    }
+  }, [pendingAsk?.streamText])
+
   const convKey = conversationId || '__new__'
 
   return (
-    <div className="flex-1 overflow-y-auto px-7 py-4">
+    <div className="flex-1 px-7 py-4">
       <div className="max-w-3xl mx-auto flex flex-col gap-9 pb-8">
         {messages.map((msg) => {
           if (msg.role === 'user') {
@@ -38,7 +44,7 @@ export default function MessageList({
           return <AssistantMessage key={msg.id} message={msg} />
         })}
 
-        {/* Arka planda yanıtı beklenen iyimser kullanıcı sorusu */}
+        {/* Arka planda yanıtı beklenen iyimser kullanıcı sorusu + canlı akan yanıt */}
         {pendingAsk && (
           <>
             <div key={pendingAsk.tempId} className="flex justify-end">
@@ -47,10 +53,28 @@ export default function MessageList({
               </div>
             </div>
 
-            <div className="flex items-center gap-2 text-[13px] text-muted">
-              <Loader2 className="size-3.5 animate-spin text-accent" />
-              <span>Kaynaklar taranıyor ve cevap hazırlanıyor...</span>
-            </div>
+            {pendingAsk.streamText ? (
+              <AssistantMessage
+                message={{
+                  id: `stream-${pendingAsk.tempId}`,
+                  role: 'assistant',
+                  answer: pendingAsk.streamText,
+                  provider: pendingAsk.streamProvider || null,
+                  model: pendingAsk.streamModel || null,
+                  searchMode: pendingAsk.streamSearchMode || 'hybrid',
+                  sources: pendingAsk.streamSources || [],
+                }}
+                isStreaming
+              />
+            ) : (
+              <div className="flex items-center gap-2 text-[13px] text-muted">
+                <Loader2 className="size-3.5 animate-spin text-accent" />
+                <span>
+                  {pendingAsk.statusText ||
+                    'Kaynaklar taranıyor ve cevap hazırlanıyor...'}
+                </span>
+              </div>
+            )}
           </>
         )}
 

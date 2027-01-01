@@ -42,7 +42,7 @@ export default function ChatHeader({
   }, [docsOpen])
 
   return (
-    <header className="px-7 pt-5 pb-3 shrink-0 flex items-center justify-between gap-3">
+    <header className="sticky top-0 z-20 bg-bg/92 backdrop-blur-sm px-7 pt-5 pb-3 shrink-0 flex items-center justify-between gap-3">
       <div className="flex items-center gap-2.5 min-w-0">
         <h2 className="font-display text-lg font-normal text-ink truncate">
           {title}

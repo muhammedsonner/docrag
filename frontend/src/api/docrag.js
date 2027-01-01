@@ -184,3 +184,133 @@ export function askInConversation(
     }),
   })
 }
+
+export async function askInConversationStream(
+  conversationId,
+  {
+    query,
+    documentId = null,
+    targetDocumentIds = null,
+    searchMode = 'hybrid',
+    provider = null,
+    topK = 5,
+    onStatus,
+    onSources,
+    onMeta,
+    onToken,
+  }
+) {
+  const res = await fetch(`/api/conversations/${conversationId}/ask/stream`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      query,
+      document_id: documentId,
+      target_document_ids:
+        targetDocumentIds && targetDocumentIds.length > 0
+          ? targetDocumentIds
+          : null,
+      search_mode: searchMode,
+      provider: provider || null,
+      top_k: topK,
+    }),
+  })
+
+  if (!res.ok) {
+    const data = await res.json().catch(() => null)
+    let message = `İstek başarısız (${res.status})`
+    if (typeof data?.detail === 'string') {
+      message = data.detail
+    } else if (Array.isArray(data?.detail) && data.detail[0]?.msg) {
+      message = data.detail[0].msg
+    }
+    const err = new Error(message)
+    err.status = res.status
+    throw err
+  }
+
+  if (!res.body) {
+    throw new Error('Tarayıcı yanıt akışını (stream) desteklemiyor.')
+  }
+
+  const reader = res.body.getReader()
+  const decoder = new TextDecoder('utf-8')
+  let buffer = ''
+  let donePayload = null
+
+  const processBlock = (rawBlock) => {
+    const block = rawBlock.trim()
+    if (!block) return
+
+    let eventName = 'message'
+    const dataLines = []
+    for (const line of block.split('\n')) {
+      if (line.startsWith('event:')) {
+        eventName = line.slice(6).trim()
+      } else if (line.startsWith('data:')) {
+        dataLines.push(line.slice(5).trimStart())
+      }
+    }
+
+    if (dataLines.length === 0) return
+    const payload = JSON.parse(dataLines.join('\n'))
+
+    if (eventName === 'status') {
+      onStatus?.(payload)
+    } else if (eventName === 'sources') {
+      onSources?.(payload)
+    } else if (eventName === 'meta') {
+      onMeta?.(payload)
+    } else if (eventName === 'token') {
+      if (payload?.delta) onToken?.(payload.delta)
+    } else if (eventName === 'done') {
+      donePayload = payload
+    } else if (eventName === 'error') {
+      const err = new Error(payload?.detail || 'Yanıt üretilirken hata oluştu.')
+      err.status = payload?.status || 502
+      throw err
+    }
+  }
+
+  while (true) {
+    const { value, done } = await reader.read()
+    if (done) break
+
+    buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n')
+
+    let sepIndex = buffer.indexOf('\n\n')
+    while (sepIndex !== -1) {
+      const block = buffer.slice(0, sepIndex)
+      buffer = buffer.slice(sepIndex + 2)
+      processBlock(block)
+      sepIndex = buffer.indexOf('\n\n')
+    }
+  }
+
+  buffer += decoder.decode().replace(/\r\n/g, '\n')
+  if (buffer.trim()) {
+    processBlock(buffer)
+  }
+
+  if (!donePayload) {
+    throw new Error('Yanıt akışı beklenmedik şekilde sonlandı.')
+  }
+
+  return donePayload
+}
+
+// --- Speech-to-Text (Dikte) ---
+
+export function getTranscribeStatus({ signal } = {}) {
+  return request('/api/transcribe/status', { signal })
+}
+
+export function transcribeAudio(wavBlob, filename = 'dictation.wav') {
+  const form = new FormData()
+  form.append('file', wavBlob, filename)
+  return request('/api/transcribe', {
+    method: 'POST',
+    body: form,
+  })
+}
