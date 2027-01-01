@@ -127,16 +127,58 @@ def _split_oversized_table(
     return pieces
 
 
+def _extract_tail_overlap(
+    text: str,
+    max_tokens: int,
+    tokenizer: PreTrainedTokenizerBase,
+) -> str:
+    """Önceki chunk'ın sonundan en fazla max_tokens kadar cümle/kelime kuyruğu çıkarır."""
+    if max_tokens <= 0 or not text.strip():
+        return ""
+
+    # Önce paragraf/satır ve cümle sınırlarına saygı göstererek sondan topla
+    units: list[str] = []
+    for para in text.strip().split("\n\n"):
+        para = para.strip()
+        if not para:
+            continue
+        sents = [s.strip() for s in _SENTENCE_SPLIT_RE.split(para) if s.strip()]
+        units.extend(sents)
+
+    picked: list[str] = []
+    for unit in reversed(units):
+        candidate = " ".join([unit] + picked) if picked else unit
+        if _count_tokens(candidate, tokenizer) <= max_tokens:
+            picked.insert(0, unit)
+        else:
+            break
+
+    if picked:
+        return " ".join(picked)
+
+    # Son cümle tek başına max_tokens'ı aşıyorsa kelime bazlı kuyruk al
+    words = text.strip().split()
+    tail_words: list[str] = []
+    for word in reversed(words):
+        candidate = " ".join([word] + tail_words) if tail_words else word
+        if _count_tokens(candidate, tokenizer) <= max_tokens:
+            tail_words.insert(0, word)
+        else:
+            break
+    return " ".join(tail_words)
+
+
 def chunk_recursive(
     blocks: list[dict[str, Any]],
     chunk_size: int = 512,
+    overlap: int = 0,
     tokenizer: PreTrainedTokenizerBase | None = None,
 ) -> list[dict[str, Any]]:
     """Parser bloklarını yapısal sınırları ve başlık hiyerarşisini koruyarak böler.
 
     Bölme önceliği:
-        1. Başlık sınırları (yeni başlık geldiğinde önceki bölüm chunk'ı kapatılır)
-        2. Paragraf / liste / tablo blok sınırları
+        1. Başlık sınırları (yeni başlık geldiğinde önceki bölüm chunk'ı kapatılır; overlap taşınmaz)
+        2. Paragraf / liste / tablo blok sınırları (aynı bölüm içinde isteğe bağlı `overlap` taşınır)
         3. Büyük tablolarda satır sınırı (tablo başlık satırı korunur)
         4. Büyük paragraflarda cümle -> kelime -> token sınırı
 
@@ -146,6 +188,8 @@ def chunk_recursive(
     """
     if chunk_size <= 0:
         raise ValueError(f"chunk_size pozitif olmalı, verilen: {chunk_size}")
+    if overlap < 0 or overlap >= chunk_size:
+        raise ValueError(f"overlap 0 <= overlap < chunk_size olmalı, verilen: {overlap}")
     if not blocks:
         return []
 
@@ -155,10 +199,15 @@ def chunk_recursive(
     buf_texts: list[str] = []
     buf_types: list[str] = []
     buf_section: list[str] = []
+    last_same_section_text = ""
+    last_same_section_path: list[str] | None = None
 
-    def flush() -> None:
-        nonlocal buf_texts, buf_types, buf_section
+    def flush(reset_overlap: bool = False) -> None:
+        nonlocal buf_texts, buf_types, buf_section, last_same_section_text, last_same_section_path
         if not buf_texts:
+            if reset_overlap:
+                last_same_section_text = ""
+                last_same_section_path = None
             return
         combined = "\n\n".join(buf_texts).strip()
         if combined:
@@ -171,6 +220,15 @@ def chunk_recursive(
                     "block_types": list(buf_types),
                 }
             )
+            if reset_overlap:
+                last_same_section_text = ""
+                last_same_section_path = None
+            else:
+                last_same_section_text = combined
+                last_same_section_path = list(buf_section)
+        elif reset_overlap:
+            last_same_section_text = ""
+            last_same_section_path = None
         buf_texts = []
         buf_types = []
         buf_section = []
@@ -180,17 +238,20 @@ def chunk_recursive(
         btext = _format_block(block)
         bsection = block.get("section_path", [])
 
-        # Yeni başlık geldiğinde, tamponda başlık dışı içerik varsa önceki bölümü kapat
+        # Yeni başlık geldiğinde, tamponda başlık dışı içerik varsa önceki bölümü kapat (overlap SIFIRLANIR)
         if btype == "heading":
             if any(t != "heading" for t in buf_types):
-                flush()
+                flush(reset_overlap=True)
+            else:
+                last_same_section_text = ""
+                last_same_section_path = None
             candidate = "\n\n".join(buf_texts + [btext]) if buf_texts else btext
             if _count_tokens(candidate, tok) <= chunk_size:
                 buf_texts.append(btext)
                 buf_types.append(btype)
                 buf_section = list(bsection)
             else:
-                flush()
+                flush(reset_overlap=True)
                 buf_texts = [btext]
                 buf_types = [btype]
                 buf_section = list(bsection)
@@ -206,13 +267,46 @@ def chunk_recursive(
 
         # Tampona sığmadı -> önceki tamponu kapat (yalnızca başlıktan oluşmuyorsa)
         if any(t != "heading" for t in buf_types):
-            flush()
+            flush(reset_overlap=False)
 
-        # Blok tek başına (veya başlıkla birlikte) sığıyor mu?
-        candidate = "\n\n".join(buf_texts + [btext]) if buf_texts else btext
+        # Aynı bölüm içinde taşan yeni chunk'a önceki chunk'tan overlap kuyruğu ekle
+        overlap_prefix = ""
+        if (
+            overlap > 0
+            and not buf_texts
+            and last_same_section_text
+            and last_same_section_path == list(bsection)
+        ):
+            overlap_prefix = _extract_tail_overlap(last_same_section_text, overlap, tok)
+
+        # Blok tek başına (veya başlık / overlap ile) sığıyor mu?
+        seed_texts = list(buf_texts)
+        seed_types = list(buf_types)
+        if overlap_prefix:
+            seed_texts = [overlap_prefix]
+            seed_types = ["overlap"]
+
+        candidate = "\n\n".join(seed_texts + [btext]) if seed_texts else btext
         if _count_tokens(candidate, tok) <= chunk_size:
-            buf_texts.append(btext)
-            buf_types.append(btype)
+            buf_texts = seed_texts + [btext]
+            buf_types = seed_types + [btype]
+            buf_section = list(bsection)
+            continue
+
+        # Overlap ile sığmadıysa saf blok olarak sığıyor mu kontrol et
+        if overlap_prefix and _count_tokens(btext, tok) <= chunk_size:
+            remaining_budget = max(0, chunk_size - _count_tokens(btext, tok) - 2)
+            trimmed_overlap = (
+                _extract_tail_overlap(last_same_section_text, min(overlap, remaining_budget), tok)
+                if remaining_budget >= 16
+                else ""
+            )
+            if trimmed_overlap and _count_tokens(f"{trimmed_overlap}\n\n{btext}", tok) <= chunk_size:
+                buf_texts = [trimmed_overlap, btext]
+                buf_types = ["overlap", btype]
+            else:
+                buf_texts = [btext]
+                buf_types = [btype]
             buf_section = list(bsection)
             continue
 
@@ -228,9 +322,9 @@ def chunk_recursive(
                 buf_types = []
                 buf_section = []
             else:
-                flush()
+                flush(reset_overlap=True)
         elif buf_texts:
-            flush()
+            flush(reset_overlap=False)
 
         if not heading_prefix and _count_tokens(btext, tok) <= chunk_size:
             buf_texts = [btext]
@@ -239,17 +333,27 @@ def chunk_recursive(
         else:
             # Blok tek başına (veya önündeki başlıkla) chunk_size'ı aşıyor -> alt parçalara böl
             prefix_tokens = _count_tokens(heading_prefix, tok) if heading_prefix else 0
-            effective_size = max(64, chunk_size - prefix_tokens)
+            effective_size = max(64, chunk_size - prefix_tokens - (overlap if overlap > 0 else 0))
 
             if btype == "table":
                 sub_texts = _split_oversized_table(block, effective_size, tok)
             else:
                 sub_texts = _split_oversized_text(btext, effective_size, tok)
 
+            prev_sub = last_same_section_text if (overlap > 0 and last_same_section_path == list(bsection) and not heading_prefix) else ""
             for idx_sub, sub in enumerate(sub_texts):
                 if idx_sub == 0 and heading_prefix:
                     merged_sub = f"{heading_prefix}\n\n{sub}"
                     merged_types = heading_types + [btype]
+                elif overlap > 0 and prev_sub:
+                    tail = _extract_tail_overlap(prev_sub, overlap, tok)
+                    candidate_sub = f"{tail}\n\n{sub}" if tail else sub
+                    if tail and _count_tokens(candidate_sub, tok) <= chunk_size:
+                        merged_sub = candidate_sub
+                        merged_types = ["overlap", btype]
+                    else:
+                        merged_sub = sub
+                        merged_types = [btype]
                 else:
                     merged_sub = sub
                     merged_types = [btype]
@@ -263,8 +367,13 @@ def chunk_recursive(
                         "block_types": merged_types,
                     }
                 )
+                prev_sub = sub
 
-    flush()
+            if sub_texts:
+                last_same_section_text = sub_texts[-1]
+                last_same_section_path = list(bsection)
+
+    flush(reset_overlap=True)
     return chunks
 
 
