@@ -188,6 +188,16 @@ def upload_document(
             result = rag.ingest_document(current_user["id"], tmp_path, title=title)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except Exception as exc:
+            if _is_rate_limit_error(exc):
+                raise HTTPException(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    detail="Embedding API hız limiti (RPM/RPD) aşıldı. 30–60 saniye bekleyip tekrar yükleyin.",
+                ) from exc
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=f"Belge işlenirken hata oluştu: {exc}",
+            ) from exc
 
     return IngestResponse(**result)
 
