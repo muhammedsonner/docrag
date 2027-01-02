@@ -47,6 +47,7 @@ class Settings(BaseSettings):
     asr_model_subdir: str = "onnx/tr-az/tr"
     groq_asr_model: str = "whisper-large-v3-turbo"
     asr_max_audio_mb: int = 15
+    max_upload_mb: float = 25.0
 
     # Çok sağlayıcılı LLM ayarları (gemini, groq, openrouter, ollama)
     llm_provider: str = "gemini"

@@ -98,6 +98,7 @@ def health() -> HealthResponse:
         status="ok",
         embedding_model=settings.active_embedding_model,
         embedding_dim=settings.embedding_dim,
+        max_upload_mb=settings.max_upload_mb,
     )
 
 
@@ -179,11 +180,27 @@ def upload_document(
         )
 
     safe_name = Path(file.filename).name
+    content = file.file.read()
+    if not content:
+        raise HTTPException(status_code=400, detail="Boş dosya yüklenemez.")
+
+    max_bytes = int(settings.max_upload_mb * 1024 * 1024)
+    if len(content) > max_bytes:
+        limit_label = (
+            int(settings.max_upload_mb)
+            if settings.max_upload_mb.is_integer()
+            else settings.max_upload_mb
+        )
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"Dosya boyutu çok büyük (en fazla {limit_label} MB yüklenebilir).",
+        )
+
     rag: RAGService = request.app.state.rag
 
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp_path = Path(tmpdir) / safe_name
-        tmp_path.write_bytes(file.file.read())
+        tmp_path.write_bytes(content)
         try:
             result = rag.ingest_document(current_user["id"], tmp_path, title=title)
         except ValueError as exc:

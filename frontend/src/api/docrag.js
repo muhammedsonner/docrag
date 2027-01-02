@@ -12,6 +12,8 @@ async function request(url, options = {}) {
       message = data.detail
     } else if (Array.isArray(data?.detail) && data.detail[0]?.msg) {
       message = data.detail[0].msg
+    } else if (res.status === 413) {
+      message = 'Dosya boyutu sunucu sınırını aşıyor. Lütfen 4 MB altında bir dosya seçin.'
     }
 
     const err = new Error(message)

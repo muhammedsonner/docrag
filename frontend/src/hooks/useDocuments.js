@@ -10,6 +10,8 @@ import {
 import { useUiStore } from '../stores/useUiStore.js'
 import { convKeys, getConversationDocIds } from './useConversations.js'
 
+export const MAX_UPLOAD_MB = Number(import.meta.env.VITE_MAX_UPLOAD_MB || 25)
+
 export const docKeys = {
   all: ['documents'],
   chunks: (id) => ['document-chunks', id],
@@ -40,6 +42,13 @@ export function useUploadDocument() {
       const lower = file.name.toLowerCase()
       if (!lower.endsWith('.pdf') && !lower.endsWith('.docx')) {
         throw new Error('Yalnızca .pdf ve .docx dosyaları yüklenebilir.')
+      }
+      const maxBytes = MAX_UPLOAD_MB * 1024 * 1024
+      if (file.size > maxBytes) {
+        const sizeMb = (file.size / (1024 * 1024)).toFixed(1)
+        throw new Error(
+          `"${file.name}" (${sizeMb} MB) çok büyük. En fazla ${MAX_UPLOAD_MB} MB boyutunda dosya yüklenebilir.`
+        )
       }
       return uploadDocument(file, title)
     },

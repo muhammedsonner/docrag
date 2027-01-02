@@ -11,6 +11,7 @@ class HealthResponse(BaseModel):
   status: str
   embedding_model: str
   embedding_dim: int
+  max_upload_mb: float
 
 
 # --- Auth ---
